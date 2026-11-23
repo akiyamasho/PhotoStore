@@ -10,6 +10,7 @@ next to them.
 
 | Path | Title | Author | Source | License |
 |---|---|---|---|---|
+| `third_party/egui-winit` | egui-winit 0.36.2, with macOS activation click-through disabled | Emil Ernerfeldt and contributors | [Upstream source](https://github.com/emilk/egui/tree/49682f8baa058bf49e011035cfbd6e825f88a5ef/crates/egui-winit) | [MIT](third_party/egui-winit/LICENSE-MIT) or [Apache-2.0](third_party/egui-winit/LICENSE-APACHE) |
 | `crates/ui-egui/src/i18n/el.tsv` | Greek UI translations | PhotoCraft contributors | Original translations of PhotoCraft's English labels | MIT OR Apache-2.0, [`LICENSE-translations.txt`](crates/ui-egui/src/i18n/LICENSE-translations.txt) |
 | `crates/ui-egui/src/i18n/de.tsv` | German UI translations | PhotoCraft contributors | Original translations of PhotoCraft's English labels | MIT OR Apache-2.0, [`LICENSE-translations.txt`](crates/ui-egui/src/i18n/LICENSE-translations.txt) |
 | `crates/ui-egui/src/i18n/it.tsv` | Italian UI translations | PhotoCraft contributors | Original translations of PhotoCraft's English labels | MIT OR Apache-2.0, [`LICENSE-translations.txt`](crates/ui-egui/src/i18n/LICENSE-translations.txt) |
@@ -115,3 +116,4 @@ Files copied into `corpus/` by hand (tiff, exr, raw) must be MIT, BSD or CC0.
 | `docs/design/2026-11-21/video-canvas-crop/design.png` | Built-in GPT Image, synthetic linked-video crop design | Project MIT or Apache-2.0 terms. [Prompt and provenance](docs/design/2026-11-21/video-canvas-crop/prompt.md). |
 | `docs/design/2026-11-23/timeline-editing/workflow.png` | Built-in GPT Image, original timeline interaction design | Project MIT or Apache-2.0 terms. [Prompt and provenance](docs/design/2026-11-23/timeline-editing/prompt.md). |
 | `docs/design/2026-11-23/timeline-tool-priority/workflow.png` | Built-in GPT Image, original tool-switching interaction design | Project MIT or Apache-2.0 terms. [Prompt and provenance](docs/design/2026-11-23/timeline-tool-priority/prompt.md). |
+| `docs/design/2026-11-24/window-activation/design.png` | Built-in GPT Image, synthetic mouse and pen interaction design | Project MIT or Apache-2.0 terms. [Prompt and provenance](docs/design/2026-11-24/window-activation/prompt.md). |

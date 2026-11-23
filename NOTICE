@@ -8,6 +8,9 @@ Third-party material
 This product bundles third-party material under its own licenses, listed below. The per-file
 list (author, source, license) is in ATTRIBUTION.md.
 
+egui-winit 0.36.2, Copyright (c) 2018-2021 Emil Ernerfeldt, is distributed under the
+Apache License, Version 2.0 (LICENSE-APACHE). PhotoStore modifies the macOS window attributes.
+
 Inter font (assets/fonts/Inter-*.ttf) — SIL Open Font License 1.1. See assets/fonts/OFL-Inter.txt.
 JetBrains Mono font (assets/fonts/JetBrainsMono-Regular.ttf) — SIL Open Font License 1.1. See assets/fonts/OFL-JetBrainsMono.txt.
 Lucide icons (assets/icons/*.svg, except slice-knife.svg and tool-*.svg) — ISC; icons derived from Feather also MIT. See assets/icons/LICENSE-lucide.txt.

@@ -4,7 +4,7 @@ members = ["crates/*", "apps/*", "xtask"]
 default-members = ["crates/*", "apps/photostore", "apps/photostore-cli", "xtask"]
 
 [workspace.package]
-version = "0.21.7"
+version = "0.21.8"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 rust-version = "1.95"
@@ -53,6 +53,10 @@ log = "0.4"
 rayon = "1"
 criterion = { version = "0.5", default-features = false }
 getrandom = "0.3"
+
+# eframe 0.36 exposes a ViewportBuilder hook, but not the native first-mouse attribute.
+[patch.crates-io]
+egui-winit = { path = "third_party/egui-winit" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

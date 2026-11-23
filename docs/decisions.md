@@ -866,3 +866,7 @@ Configured tool shortcuts take priority over conflicting video timeline bindings
 Native project loading indexes archive entries and shares verified same-format tile storage within one load. Every logical reference still counts toward the format's existing limit. Decoded Smart Object sources use the existing media allowance and account for shared resident pixel allocations. Timed composite reuse excludes transitive linked movies. A frame with a pending linked movie can request other visible siblings before it yields.
 
 For eligible Normal stacks above 64 sources, the GPU compositor evaluates the existing upload limits per rendering cell after removing source-over operations clipped outside that cell. Supported stacks extend to 256 sources. Static raster batches reuse resident textures and batches with compact video retain direct uploads when supported. A cell that exceeds the streaming allowance can use the general GPU renderer.
+
+## 2026-11-24 — Window activation with mouse and pen
+
+AppKit consumes the primary contact that activates the macOS editor. This handles mouse and tablet input before either reaches a canvas tool. The vendored egui-winit 0.36.2 bridge sets winit’s native first-mouse attribute at window creation. Once egui exposes this attribute through its viewport builder, the desktop app can set it directly. [Interaction design](design/2026-11-24/window-activation/prompt.md)
