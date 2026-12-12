@@ -888,3 +888,9 @@ Dragging a single timed clip to a clip edge uses one undoable `timeline.editor.i
 Untimed visual layers display their existing full-project visibility as editable clips. The first timing edit stores the range. Audio rows keep their waveforms. [Design reference](design/2026-12-13/non-video-clips/prompt.md)
 
 Linked movie imports bound declared sample counts by presentation duration at the source rate. Saved projects with a longer timeline hold the final sample beyond that duration. Eligible single-layer exports decode from the original, crop after RGBA conversion for exact odd-pixel origins, and stream the visible rectangle to the compositor. Nonlinear sampling and complex geometry retain the general path.
+
+## 2026-12-13 — Timeline navigation and row insertion
+
+Zoom is view state. Fit shows the project at 100% and leaves duration untouched. Wheel and pinch gestures anchor to the pointer. Keyboard and toolbar zoom keep the visible playhead in place or use the viewport center. Move previews may cross the old end and the existing move command commits the new duration. Explicit duration and Fit timeline to content remain available.
+
+A cross-row body drag targets the closest visual clip across the destination lane. The clip midpoint selects before or after. Same-row movement retains narrow insertion targets. The existing Video Group command sequences individual layers on a shared row without reparenting the document tree.

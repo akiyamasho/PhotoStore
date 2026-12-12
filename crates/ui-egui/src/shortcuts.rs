@@ -334,6 +334,8 @@ fn dispatch_timeline_shortcuts(app: &mut PhotoStoreApp, ctx: &egui::Context) -> 
         return false;
     }
     let scoped = scoped_timeline_context(app, ctx);
+    let panel = ctx.data(|data| data.get_temp::<egui::Rect>(egui::Id::new("timeline-media-drop-target")));
+    let over_timeline = panel.zip(ctx.pointer_hover_pos()).is_some_and(|(rect, pos)| rect.contains(pos));
     let focus = Focus::of(ctx);
     let active_doc = app.session.active().map(|session| session.doc.id.0);
     let canvas_focus_id = egui::Id::new(("canvas-space-focus-id", viewport));
@@ -400,7 +402,8 @@ fn dispatch_timeline_shortcuts(app: &mut PhotoStoreApp, ctx: &egui::Context) -> 
         let keys = app.session.prefs().shortcuts_for(id, default.as_deref());
         for raw in keys {
             let Some(shortcut) = parse(&raw) else { continue };
-            if (!scoped || focus != Focus::None || app.ui.transform.is_some()) && *id != "timeline.editor.playPause" {
+            let owns_key = scoped || (over_timeline && id.starts_with("timeline.editor.zoom"));
+            if (!owns_key || focus != Focus::None || app.ui.transform.is_some()) && *id != "timeline.editor.playPause" {
                 continue;
             }
             // Space on an actively focused drawing canvas is reserved for hold-Space panning.

@@ -7,7 +7,7 @@ use crate::PhotoStoreApp;
 use crate::theme::Tokens;
 
 pub(crate) const VIDEO_TIMELINE_MIN_ZOOM: f32 = 0.25;
-pub(crate) const VIDEO_TIMELINE_MAX_ZOOM: f32 = 16.0;
+pub(crate) const VIDEO_TIMELINE_MAX_ZOOM: f32 = 256.0;
 
 #[derive(Clone)]
 struct TrackViewRow {
@@ -124,13 +124,18 @@ struct GroupDrop { source: LayerId, target: LayerId, after: bool, x: f32 }
 fn group_drag_key(doc: DocId) -> Id { Id::new(("video-group-source", doc.0)) }
 fn group_drop_key(doc: DocId) -> Id { Id::new(("video-group-target", doc.0)) }
 fn group_rows_key(doc: DocId) -> Id { Id::new(("video-group-rows", doc.0)) }
+fn group_cross_row_key(doc: DocId) -> Id { Id::new(("video-group-cross-row", doc.0)) }
 fn commit_group_drop(app: &mut PhotoStoreApp, ctx: &egui::Context, doc: DocId, source: LayerId) -> bool {
     let drop = ctx.data(|data| data.get_temp::<GroupDrop>(group_drop_key(doc))).filter(|drop| drop.source == source);
+    let cross_row = ctx.data(|data| data.get_temp::<bool>(group_cross_row_key(doc))).unwrap_or(false);
     if let Some(drop) = drop {
         report_timeline_result(app, |app| app.with_document(doc, |app| app.run("timeline.editor.insertVideoGroup", json!({"document":doc.0,"source":source.0,"target":drop.target.0,"side":if drop.after {"after"} else {"before"}}))));
+    } else if cross_row {
+        app.ui.status = "Drop onto a visual clip row to create a Video Group".into();
+        app.ui.status_error = true;
     }
-    ctx.data_mut(|data| { data.remove::<LayerId>(group_drag_key(doc)); data.remove::<GroupDrop>(group_drop_key(doc)); });
-    drop.is_some()
+    ctx.data_mut(|data| { data.remove::<LayerId>(group_drag_key(doc)); data.remove::<GroupDrop>(group_drop_key(doc)); data.remove::<bool>(group_cross_row_key(doc)); });
+    drop.is_some() || cross_row
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -585,7 +590,7 @@ fn still_drag_range(state: StillDrag, pointer_x: f32, lane_width: f32) -> (usize
         2 => (state.start, (state.end as i64 + delta).clamp((state.start + 1) as i64, MAX_TIMELINE_FRAMES as i64) as usize),
         _ => {
             let len = state.end.saturating_sub(state.start).max(1);
-            let start = (state.start as i64 + delta).clamp(0, state.duration.saturating_sub(len) as i64) as usize;
+            let start = (state.start as i64 + delta).clamp(0, MAX_TIMELINE_FRAMES.saturating_sub(len) as i64) as usize;
             (start, start + len)
         }
     }
@@ -655,6 +660,23 @@ fn still_resize_controls(
         }
     }
     (press_edge, stopped, hovered)
+}
+
+fn show_growth(ctx: &egui::Context, doc: DocId, end: usize, duration: usize) {
+    if end <= duration || ctx.data(|data| data.get_temp::<bool>(group_cross_row_key(doc))).unwrap_or(false) {
+        return;
+    }
+    if let Some(pointer) = ctx.input(|i| i.pointer.latest_pos()) {
+        egui::Area::new(Id::new(("timeline-growth", doc.0)))
+            .order(egui::Order::Tooltip)
+            .interactable(false)
+            .fixed_pos(pointer + vec2(12.0, 12.0))
+            .show(ctx, |ui| {
+                egui::Frame::popup(ui.style()).show(ui, |ui| {
+                    ui.label(format!("Extend timeline to {end} frames"));
+                });
+            });
+    }
 }
 
 fn show_trim_tooltip(ctx: &egui::Context, doc: DocId, layer: LayerId, pointer: egui::Pos2, start: usize, end: usize, fps: f64) {
@@ -827,7 +849,7 @@ fn snapshot_matches(a: ClipSnapshot, b: ClipSnapshot) -> bool {
 fn drag_values(state: DragState, pointer_x: f32, playback: &photostore_doc::ClipPlayback) -> (usize, usize, f64) {
     let delta_frames =
         (f64::from(pointer_x - state.pointer_start_x) / f64::from(state.lane_width.max(1.0)) * state.timeline_seconds * state.fps).round() as i64;
-    let timeline_end = (state.timeline_seconds * state.fps).round().max(1.0) as usize;
+    let timeline_end = MAX_TIMELINE_FRAMES;
     match state.kind {
         DragKind::Body => {
             let length = state.end.saturating_sub(state.start).max(1);
@@ -1107,8 +1129,8 @@ fn draw_clip(
     let group_drag = ctx.data(|data| data.get_temp::<MultiClipDrag>(group_drag_id));
     if let Some(group) = group_drag.as_ref().filter(|group| group.doc == doc && group.source != layer && group.layers.contains(&layer)) {
         let delta = ((pointer_x - group.start_x) / group.lane_width.max(1.0) * group.duration as f32).round() as i64;
-        visible.0 = add_signed(clip.start, delta).min(group.duration.saturating_sub(1));
-        visible.1 = add_signed(clip.end, delta).clamp(visible.0.saturating_add(1), group.duration);
+        visible.0 = add_signed(clip.start, delta).min(MAX_TIMELINE_FRAMES.saturating_sub(1));
+        visible.1 = add_signed(clip.end, delta).clamp(visible.0.saturating_add(1), MAX_TIMELINE_FRAMES);
     }
     let grouped = group_drag.as_ref().filter(|group| group.doc == doc && group.layers.contains(&layer));
     let moving_body = grouped.is_some() || state.is_some_and(|state| state.kind == DragKind::Body);
@@ -1126,6 +1148,9 @@ fn draw_clip(
         }
     }
     let (start, end, _source_in) = visible;
+    if state.is_some_and(|state| state.kind == DragKind::Body) {
+        show_growth(&ctx, doc, end, timeline.duration);
+    }
     let duration = timeline.duration_seconds().max(0.001);
     let left = lane.left() + lane.width() * (start as f64 / timeline.project_rate().as_f64() / duration) as f32;
     let right = lane.left() + lane.width() * (end as f64 / timeline.project_rate().as_f64() / duration) as f32;
@@ -2085,13 +2110,13 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
     let mut scroll_x = ctx.data(|d| d.get_temp::<f32>(scroll_id)).unwrap_or(0.0).max(0.0);
     let gesture_id = Id::new(("timeline-wheel-gesture", doc.0));
     let (notch, zoom_speed) = ctx.options(|o| (o.input_options.line_scroll_speed, o.input_options.scroll_zoom_speed));
-    let (wheel, latest_modifier, command_points) = ctx.input(|i| {
+    let (wheel, latest_modifier, command_points, pinch) = ctx.input(|i| {
         let mut latest = None;
         let mut command_points = 0.0;
         for event in &i.events {
             if let egui::Event::MouseWheel { unit, delta, modifiers, .. } = event {
                 latest = Some(*modifiers);
-                if modifiers.command || modifiers.mac_cmd {
+                if modifiers.command || modifiers.mac_cmd || modifiers.ctrl {
                     let scale = match unit {
                         egui::MouseWheelUnit::Point => 1.0,
                         egui::MouseWheelUnit::Line => notch,
@@ -2101,7 +2126,7 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                 }
             }
         }
-        (i.smooth_scroll_delta, latest, command_points)
+        (i.smooth_scroll_delta, latest, command_points, i.zoom_delta())
     });
     // Keep the wheel gesture's modifier for egui's smoothed tail after key release.
     let wheel_modifiers = if let Some(modifiers) = latest_modifier {
@@ -2343,8 +2368,24 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
             });
 
             ui.horizontal_wrapped(|ui| {
-                let padding = timeline.tail_padding_frames.map_or_else(|| "legacy".to_string(), |frames| format!("{frames}f"));
-                ui.label(RichText::new(format!("Tail padding · {padding}")).small().color(tokens.text_dim));
+                if ui.small_button("−").on_hover_text("Zoom out  ⌘−").clicked() {
+                    zoom = (zoom / 1.25).max(VIDEO_TIMELINE_MIN_ZOOM);
+                }
+                let mut scale = zoom.log2();
+                let slider = egui::Slider::new(&mut scale, VIDEO_TIMELINE_MIN_ZOOM.log2()..=VIDEO_TIMELINE_MAX_ZOOM.log2()).show_value(false);
+                if ui.add(slider).on_hover_text("Zoom timeline  ·  ⌘ + thumb wheel or pinch over tracks
+⇧ + wheel scrolls horizontally").changed() {
+                    zoom = scale.exp2();
+                }
+                if ui.small_button("+").on_hover_text("Zoom in  ⌘+ / ⌘=").clicked() {
+                    zoom = (zoom * 1.25).min(VIDEO_TIMELINE_MAX_ZOOM);
+                }
+                ui.label(RichText::new(format!("{:.0}%", zoom * 100.0)).small().color(tokens.text_dim));
+                if ui.button("Fit").on_hover_text("Show the entire timeline  ⇧Z").clicked() {
+                    zoom = 1.0;
+                    scroll_x = 0.0;
+                }
+                ui.separator();
                 if let Some(value) = number_field(
                     ui,
                     Id::new(("timeline-duration-frames", doc.0)),
@@ -2354,11 +2395,6 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                 ) {
                     action = Some(("timeline.setProps", json!({"document":doc.0,"duration":value.round().clamp(1.0,MAX_TIMELINE_FRAMES as f64) as u64})));
                 }
-                let five_seconds = (timeline.project_rate().as_f64() * 5.0).round().max(1.0) as usize;
-                let extended = duration.saturating_add(five_seconds).min(MAX_TIMELINE_FRAMES);
-                if ui.add_enabled(extended > duration, egui::Button::new("Add 5 seconds")).clicked() {
-                    action = Some(("timeline.setProps", json!({"document":doc.0,"duration":extended})));
-                }
                 if ui.button("Fit timeline to content").clicked() {
                     action = Some(("timeline.editor.fitDuration", json!({"document":doc.0})));
                 }
@@ -2366,7 +2402,17 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
 
             // Fixed time ruler; lane widths use the same duration and zoom geometry below.
             let gutter = if app.ui.timeline.gutter_width.is_finite(){app.ui.timeline.gutter_width.clamp(100.0,320.0)}else{180.0};
-            let base_width = (ui.available_width() - gutter).max(200.0);
+            let base_width = (ui.available_width() - gutter - ui.spacing().item_spacing.x).max(200.0);
+            // Keyboard, menu and toolbar zoom keep the playhead fixed if it is on screen.
+            let scale_id = Id::new(("timeline-rendered-scale", doc.0));
+            let previous = ctx.data(|data| data.get_temp::<f32>(scale_id)).unwrap_or(zoom);
+            if previous != zoom {
+                let old_width = (base_width * previous).max(240.0);
+                let playhead = old_width * display_frame as f32 / duration as f32 - scroll_x;
+                let anchor = if (0.0..=base_width).contains(&playhead) { playhead } else { base_width * 0.5 };
+                let width = (base_width * zoom).max(240.0);
+                scroll_x = ((scroll_x + anchor) * width / old_width - anchor).clamp(0.0, (width - base_width).max(0.0));
+            }
             let lane_width = (base_width * zoom).max(240.0);
             let viewport = ui.horizontal(|ui| {
                 let (g, _) = ui.allocate_exact_size(vec2(gutter, TIMELINE_RULER_HEIGHT), Sense::hover());
@@ -2443,25 +2489,29 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
             let max_offset = (lane_width - viewport.width()).max(0.0);
             let mut next_offset = scroll_x.clamp(0.0, max_offset);
             if ui.rect_contains_pointer(time_area) && let Some(pointer) = ui.input(|i| i.pointer.latest_pos()) {
-                if wheel_modifiers.command || wheel_modifiers.mac_cmd {
+                if wheel_modifiers.command || wheel_modifiers.mac_cmd || wheel_modifiers.ctrl || pinch != 1.0 {
                     ui.input_mut(|i| i.smooth_scroll_delta = egui::Vec2::ZERO);
                     let relative = pointer.x - viewport.left();
                     let time = (next_offset + relative) / lane_width;
-                    let factor = (zoom_speed * command_points).exp();
-                    if factor.is_finite() {
+                    let factor = if pinch != 1.0 { pinch } else { (zoom_speed * command_points).exp() };
+                    if factor.is_finite() && factor > 0.0 {
                         zoom = (zoom * factor).clamp(VIDEO_TIMELINE_MIN_ZOOM, VIDEO_TIMELINE_MAX_ZOOM);
                     }
                     let new_width = (base_width * zoom).max(240.0);
                     next_offset = (time * new_width - relative).clamp(0.0, (new_width - viewport.width()).max(0.0));
-                } else if wheel_modifiers.alt {
+                } else if wheel_modifiers.alt || wheel_modifiers.shift {
                     ui.input_mut(|i| i.smooth_scroll_delta = egui::Vec2::ZERO);
-                    next_offset = (next_offset - wheel.y).clamp(0.0, max_offset);
+                    next_offset = (next_offset - wheel.x - wheel.y).clamp(0.0, max_offset);
                 } else {
                     // Horizontal input moves time. The vertical track list gets the other axis.
                     ui.input_mut(|i| i.smooth_scroll_delta.x = 0.0);
                     next_offset = (next_offset - wheel.x).clamp(0.0, max_offset);
                 }
             }
+
+            // Wheel zoom already calculated a pointer-relative offset for the next frame.
+            ctx.data_mut(|data| data.insert_temp(scale_id, zoom));
+            if zoom != previous || next_offset != scroll_x { ctx.request_repaint(); }
 
             egui::ScrollArea::vertical().id_salt(("timeline-track-scroll", doc.0)).auto_shrink([false, false]).show(ui, |ui| {
                 let marquee_id = Id::new(("timeline-clip-marquee", doc.0));
@@ -2479,21 +2529,27 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                 let source = ui.ctx().data(|data| data.get_temp::<LayerId>(group_drag_key(doc)));
                 let previous_rows = ui.ctx().data(|data| data.get_temp::<Vec<GroupDropRow>>(group_rows_key(doc))).unwrap_or_default();
                 let mut current_rows = Vec::new();
+                let cross_row = source.zip(pointer).is_some_and(|(source, pointer)| {
+                    previous_rows.iter().find(|row| view.rows.get(row.index).is_some_and(|r| r.layers.contains(&source)))
+                        .is_some_and(|row| pointer.y < row.visible.top() || pointer.y > row.visible.bottom())
+                });
                 let drop = source.zip(pointer).and_then(|(source, pointer)| {
-                    if selected_visual.len() > 1 && selected_visual.contains(&source) { return None; }
                     let row = previous_rows.iter().find(|row| row.visible.contains(pointer))?;
+                    if !cross_row && selected_visual.len() > 1 && selected_visual.contains(&source) { return None; }
                     let target_row = view.rows.get(row.index)?;
                     let mut best = None;
-                    let mut distance = 14.0;
+                    let mut distance = f32::INFINITY;
                     for &(start, end, target) in &target_row.intervals {
                         if target == source { continue; }
-                        for (after, frame) in [(false, start), (true, end)] {
-                            let x = row.lane.left() + row.lane.width() * frame as f32 / duration as f32;
-                            let dx = (pointer.x - x).abs();
-                            if dx <= distance {
-                                best = Some(GroupDrop { source, target, after, x });
-                                distance = dx;
-                            }
+                        if view.audio_by_owner.contains_key(&target) && document.layer(target).is_some_and(|layer| layer.video.is_none()) { continue; }
+                        let left = row.lane.left() + row.lane.width() * start as f32 / duration as f32;
+                        let right = row.lane.left() + row.lane.width() * end as f32 / duration as f32;
+                        let after = pointer.x >= (left + right) * 0.5;
+                        let x = if after { right } else { left };
+                        let dx = if cross_row { (left - pointer.x).max(0.0).max(pointer.x - right) } else { (pointer.x - x).abs() };
+                        if dx < distance && (cross_row || dx <= 14.0) {
+                            best = Some(GroupDrop { source, target, after, x });
+                            distance = dx;
                         }
                     }
                     best
@@ -2501,6 +2557,7 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                 ui.ctx().data_mut(|data| {
                     data.remove::<GroupDrop>(group_drop_key(doc));
                     if let Some(drop) = drop { data.insert_temp(group_drop_key(doc), drop); }
+                    data.insert_temp(group_cross_row_key(doc), cross_row);
                 });
                 for (row_index, row) in view.rows.iter().enumerate() {
                     let track_id=row.id;let track_name=&row.name;let layers=&row.layers;let track_locked=row.locked;let track_muted=row.muted;
@@ -2616,13 +2673,24 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                                     crate::audio_ui::clear_selection(ui.ctx(), doc);
                                 }
                                 if let Some(drop) = drop.filter(|drop| layers.contains(&drop.target)) {
-                                    let overlay = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Foreground, Id::new(("group-drop-overlay", doc.0)))).with_clip_rect(lane.intersect(ui.clip_rect()));
-                                    overlay.line_segment([pos2(drop.x, lane.top()+2.0), pos2(drop.x, lane.bottom()-2.0)], egui::Stroke::new(3.0, tokens.accent));
+                                    let visible = lane.intersect(ui.clip_rect());
+                                    let overlay = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Foreground, Id::new(("group-drop-overlay", doc.0)))).with_clip_rect(visible);
+                                    let locks = document.effective_locks(drop.target);
+                                    let locked = track_locked || locks.all || locks.position;
+                                    let color = if locked { egui::Color32::from_rgb(230, 105, 95) } else { tokens.accent };
+                                    let marker_x = drop.x.clamp(visible.left()+2.0, (visible.right()-2.0).max(visible.left()+2.0));
+                                    overlay.rect_stroke(visible.shrink(1.0), 2.0, egui::Stroke::new(2.0, color), egui::StrokeKind::Inside);
+                                    overlay.line_segment([pos2(marker_x, lane.top()+2.0), pos2(marker_x, lane.bottom()-2.0)], egui::Stroke::new(3.0, color));
                                     if let Some((start, end, _)) = view.rows.iter().flat_map(|r| r.intervals.iter()).find(|(_,_,id)| *id == drop.source) {
-                                        let width = lane.width() * end.saturating_sub(*start) as f32 / duration as f32;
-                                        let left = drop.x;
-                                        overlay.rect_filled(Rect::from_min_max(pos2(left, lane.top()+5.0), pos2(left+width, lane.bottom()-5.0)), 3.0, tokens.accent.gamma_multiply(0.3));
+                                        let width = (lane.width() * end.saturating_sub(*start) as f32 / duration as f32).min(visible.width()).max(0.0);
+                                        let left = if drop.after { marker_x } else { marker_x-width }.clamp(visible.left(), (visible.right()-width).max(visible.left()));
+                                        overlay.rect_filled(Rect::from_min_max(pos2(left, lane.top()+5.0), pos2(left+width, lane.bottom()-5.0)), 3.0, color.gamma_multiply(0.3));
                                     }
+                                    let label = if locked { "Track or clip locked" } else if drop.after { "Insert after" } else { "Insert before" };
+                                    let text_x = pointer.map_or(visible.center().x, |p| p.x).clamp(visible.left()+50.0, (visible.right()-50.0).max(visible.left()+50.0));
+                                    let center = pos2(text_x, lane.center().y);
+                                    overlay.rect_filled(Rect::from_center_size(center, vec2(135.0, 20.0)), 3.0, egui::Color32::from_black_alpha(215));
+                                    overlay.text(center, egui::Align2::CENTER_CENTER, label, egui::FontId::proportional(12.0), egui::Color32::WHITE);
                                 }
                                 let visible=lane.intersect(ui.clip_rect());
                                 let first=((visible.left()-lane.left())/lane.width().max(1.0)*duration as f32).floor().max(0.0) as usize;
@@ -2630,6 +2698,7 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                                 let mut visible_layers=row.visible_layers(first,last.saturating_add(1));
                                 // Keep active drags alive when their selected clips move beyond the viewport.
                                 for id in &selected_layers {if layers.contains(id) && !visible_layers.contains(id){visible_layers.push(*id);}}
+                                if let Some(id) = source { if layers.contains(&id) && !visible_layers.contains(&id) { visible_layers.push(id); } }
                                 for layer_id in visible_layers {
                                     let Some(layer) = document.layer(layer_id) else { continue };
                                     let range = timeline.layer_ranges.iter().find(|r| r.layer == layer_id);
@@ -2680,6 +2749,9 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                                                 visible_start = new_start;
                                                 visible_end = new_end;
                                             }
+                                        }
+                                        if drag.is_some_and(|state| state.edge == 0) {
+                                            show_growth(ui.ctx(), doc, visible_end, duration);
                                         }
                                         let left = lane.left() + lane.width() * visible_start as f32 / duration as f32;
                                         let right = lane.left() + lane.width() * visible_end as f32 / duration as f32;
@@ -2842,6 +2914,7 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                     if released {
                         data.remove::<LayerId>(group_drag_key(doc));
                         data.remove::<GroupDrop>(group_drop_key(doc));
+                        data.remove::<bool>(group_cross_row_key(doc));
                     }
                 });
                 if marquee_finished {
