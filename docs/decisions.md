@@ -874,3 +874,7 @@ AppKit consumes the primary contact that activates the macOS editor. This handle
 ## 2026-12-12 — Background From Layer
 
 The command reuses the persisted Background convention, an opaque raster at the bottom of the stack with transparency and position locked. It renders the selected top-level pixel layer in isolation over the current background color within the canvas, preserving layer identity and baking masks, effects and opacity into the result. The document transaction captures the pre-conversion layer for undo. A document with an existing Background or an ineligible selection disables the command.
+
+## 2026-12-13 — Timeline track controls
+
+`timeline.editor.setTrack` with an explicit track ID and properties but no layers edits that track independently of clip selection. Explicit layers retain assignment semantics and locked-destination protection; a bare track ID retains selection-based assignment. Lock, mute and name changes do not repack Main-track timing. Existing document fields and undo transactions remain unchanged. [Design reference](design/2026-12-13/timeline-track-controls/prompt.md)

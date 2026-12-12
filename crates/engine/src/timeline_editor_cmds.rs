@@ -1919,11 +1919,16 @@ fn set_modes(s: &mut Session, p: &Value) -> Result<Value> {
 }
 fn set_track(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "timeline.editor.setTrack";
-    let selected = ids(s, p, cmd)?;
+    let target = p.get("trackId").map(|v| v.as_u64().ok_or_else(|| bad(cmd, "`trackId` must be an unsigned integer"))).transpose()?;
+    // Gutter controls address a track, not the current clip selection. Explicit
+    // layers (or a bare trackId assignment) retain the clip-assignment contract.
+    let property_only = target.is_some() && p.get("layers").is_none()
+        && ["name", "kind", "locked", "muted"].iter().any(|key| p.get(*key).is_some());
+    let selected = if property_only { Vec::new() } else { ids(s, p, cmd)? };
+    let assign = target.is_some() && !property_only;
     let target_track = s.edit("Edit Timeline Track", |doc, _| {
         require_video_mode(doc, cmd)?;
         ensure_tracks(doc)?;
-        let target = p.get("trackId").and_then(Value::as_u64);
         for id in &selected {
             if doc.layer(*id).is_none() {
                 return Err(EngineError::NoLayer(*id));
@@ -1947,14 +1952,14 @@ fn set_track(s: &mut Session, p: &Value) -> Result<Value> {
         if p.get("kind").and_then(Value::as_str) == Some("main") && t.visual_tracks.iter().any(|track| track.id != tid && track.kind == VisualTrackKind::Main) {
             return Err(bad(cmd, "only one Main track is allowed"));
         }
-        if target.is_some() {
+        if assign {
             let existing = t.visual_tracks.iter().find(|tr| tr.id == tid).ok_or_else(|| bad(cmd, "target track disappeared"))?;
             if existing.locked {
                 return Err(bad(cmd, "cannot assign clips to a locked track"));
             }
         }
         let t = doc.timeline.as_mut().ok_or(EngineError::NoDocument)?;
-        if target.is_some() {
+        if assign {
             for tr in &mut t.visual_tracks {
                 tr.layers.retain(|id| !selected.contains(id));
             }
@@ -1985,7 +1990,9 @@ fn set_track(s: &mut Session, p: &Value) -> Result<Value> {
         if let Some(v) = p.get("muted") {
             tr.muted = v.as_bool().ok_or_else(|| bad(cmd, "`muted` must be boolean"))?;
         }
-        repack_main_track(doc, cmd)?;
+        if assign || p.get("kind").is_some() {
+            repack_main_track(doc, cmd)?;
+        }
         Ok(tid)
     })?;
     full_info(s, json!({"layers":selected,"trackId":target_track}))
