@@ -583,11 +583,48 @@ fn draw_key_value_graph(
     });
 }
 
-fn still_drag_range(state: StillDrag, pointer_x: f32, lane_width: f32) -> (usize, usize) {
+// Use screen points so zooming in gives correspondingly finer control.
+fn snap_tolerance(timeline: &Timeline, width: f32) -> usize {
+    ((10.0 * timeline.duration as f32 / width.max(1.0)).round() as usize).min(MAX_TIMELINE_FRAMES)
+}
+
+fn snap_trim(
+    timeline: &Timeline, excluded: &[LayerId], width: f32, frame: usize, allowed: impl Fn(usize) -> bool,
+) -> usize {
+    if !timeline.snapping { return frame; }
+    let tolerance = snap_tolerance(timeline, width);
+    timeline.layer_ranges.iter()
+        .filter(|range| !excluded.contains(&range.layer))
+        .flat_map(|range| [range.start, range.end])
+        .filter(|&target| target.abs_diff(frame) <= tolerance && allowed(target))
+        .min_by_key(|target| target.abs_diff(frame))
+        .unwrap_or(frame)
+}
+
+fn snap_guide_id(doc: DocId) -> Id { Id::new(("timeline-snap-guide", doc.0)) }
+
+fn mark_alignment(ctx: &egui::Context, doc: DocId, timeline: &Timeline, excluded: &[LayerId], edges: &[usize]) {
+    if !timeline.snapping { return; }
+    if let Some(frame) = edges.iter().copied().find(|frame| {
+        timeline.layer_ranges.iter().any(|range| {
+            (*frame == range.start || *frame == range.end) && !excluded.contains(&range.layer)
+        })
+    }) {
+        ctx.data_mut(|data| data.insert_temp(snap_guide_id(doc), frame));
+    }
+}
+
+fn still_drag_range(state: StillDrag, pointer_x: f32, lane_width: f32, timeline: &Timeline, targets: &[LayerId]) -> (usize, usize) {
     let delta = ((pointer_x - state.x) / lane_width.max(1.0) * state.duration as f32).round() as i64;
     match state.edge {
-        1 => ((state.start as i64 + delta).clamp(0, state.end.saturating_sub(1) as i64) as usize, state.end),
-        2 => (state.start, (state.end as i64 + delta).clamp((state.start + 1) as i64, MAX_TIMELINE_FRAMES as i64) as usize),
+        1 => {
+            let start = add_signed(state.start, delta).min(state.end.saturating_sub(1));
+            (snap_trim(timeline, targets, lane_width, start, |f| f < state.end), state.end)
+        }
+        2 => {
+            let end = add_signed(state.end, delta).clamp(state.start + 1, MAX_TIMELINE_FRAMES);
+            (state.start, snap_trim(timeline, targets, lane_width, end, |f| f > state.start && f <= MAX_TIMELINE_FRAMES))
+        }
         _ => {
             let len = state.end.saturating_sub(state.start).max(1);
             let start = (state.start as i64 + delta).clamp(0, MAX_TIMELINE_FRAMES.saturating_sub(len) as i64) as usize;
@@ -626,7 +663,7 @@ fn still_resize_controls(
     start: usize,
     end: usize,
     duration: usize,
-    lane_width: f32,
+    preview: (usize, usize),
     fps: f64,
     rect: Rect,
     editable: bool,
@@ -653,9 +690,9 @@ fn still_resize_controls(
         }
         stopped |= response.drag_stopped();
     }
-    if let Some(state) = ui.ctx().data(|data| data.get_temp::<StillDrag>(drag_id)).filter(|state| state.edge != 0) {
+    if ui.ctx().data(|data| data.get_temp::<StillDrag>(drag_id)).is_some_and(|state| state.edge != 0) {
         if let Some(pointer) = ui.input(|input| input.pointer.latest_pos()) {
-            let (preview_start, preview_end) = still_drag_range(state, pointer.x, lane_width);
+            let (preview_start, preview_end) = preview;
             show_trim_tooltip(ui.ctx(), doc, layer, pointer, preview_start, preview_end, fps);
         }
     }
@@ -846,7 +883,7 @@ fn snapshot_matches(a: ClipSnapshot, b: ClipSnapshot) -> bool {
         && (a.source_duration - b.source_duration).abs() <= 1e-9
 }
 
-fn drag_values(state: DragState, pointer_x: f32, playback: &photostore_doc::ClipPlayback) -> (usize, usize, f64) {
+fn drag_values(state: DragState, pointer_x: f32, timeline: &Timeline, playback: &photostore_doc::ClipPlayback) -> (usize, usize, f64) {
     let delta_frames =
         (f64::from(pointer_x - state.pointer_start_x) / f64::from(state.lane_width.max(1.0)) * state.timeline_seconds * state.fps).round() as i64;
     let timeline_end = MAX_TIMELINE_FRAMES;
@@ -874,6 +911,9 @@ fn drag_values(state: DragState, pointer_x: f32, playback: &photostore_doc::Clip
                 }
                 state.start.saturating_sub(lo)
             };
+            let start = snap_trim(timeline, &[state.layer], state.lane_width, start, |f| {
+                f <= max_start && (f >= state.start || playback.extend_left(state.start - f, state.fps).is_ok())
+            });
             (start, state.end, state.source_in)
         }
         DragKind::Right => {
@@ -892,6 +932,7 @@ fn drag_values(state: DragState, pointer_x: f32, playback: &photostore_doc::Clip
             }
             let max_end = start.saturating_add(lo).clamp(start.saturating_add(1), MAX_TIMELINE_FRAMES);
             let end = add_signed(state.end, delta_frames).clamp(start.saturating_add(1), max_end);
+            let end = snap_trim(timeline, &[state.layer], state.lane_width, end, |f| f > start && f <= max_end);
             (start, end, state.source_in)
         }
     }
@@ -1124,7 +1165,7 @@ fn draw_clip(
         .filter(|session| session.doc.id == doc)
         .and_then(|session| session.doc.layer(layer).and_then(|layer| layer.video.as_ref()).map(|video| canonical_playback(timeline, layer, video)))
         .unwrap_or_default();
-    let mut visible = state.map_or((clip.start, clip.end, clip.source_in), |state| drag_values(state, pointer_x, &playback));
+    let mut visible = state.map_or((clip.start, clip.end, clip.source_in), |state| drag_values(state, pointer_x, timeline, &playback));
     let group_drag_id = Id::new(("video-multiclip-drag", doc.0));
     let group_drag = ctx.data(|data| data.get_temp::<MultiClipDrag>(group_drag_id));
     if let Some(group) = group_drag.as_ref().filter(|group| group.doc == doc && group.source != layer && group.layers.contains(&layer)) {
@@ -1141,11 +1182,15 @@ fn draw_clip(
             .session
             .active()
             .filter(|session| session.doc.id == doc)
-            .map(|session| photostore_engine::timeline_move_plan(&session.doc, &targets, &[], requested, app.ui.timeline.ripple_move));
+            .map(|session| photostore_engine::timeline_move_plan_with_tolerance(&session.doc, &targets, &[], requested, app.ui.timeline.ripple_move, snap_tolerance(timeline, lane.width())));
         if let Some((_, start, end)) = plan.and_then(|plan| plan.into_iter().find(|(id, _, _)| *id == layer)) {
             visible.0 = start;
             visible.1 = end;
         }
+        mark_alignment(&ctx, doc, timeline, &targets, &[visible.0, visible.1]);
+    } else if let Some(state) = state {
+        let frame = if state.kind == DragKind::Left { visible.0 } else { visible.1 };
+        mark_alignment(&ctx, doc, timeline, &[layer], &[frame]);
     }
     let (start, end, _source_in) = visible;
     if state.is_some_and(|state| state.kind == DragKind::Body) {
@@ -1277,7 +1322,7 @@ fn draw_clip(
     paint_resize_handles(ui, rect, selected || response.hovered() || hovered_handle);
     if let Some(state) = state.filter(|state| matches!(state.kind, DragKind::Left | DragKind::Right)) {
         if let Some(pointer) = ctx.input(|input| input.pointer.latest_pos()) {
-            let (preview_start, preview_end, _) = drag_values(state, pointer.x, &playback);
+            let (preview_start, preview_end, _) = visible;
             show_trim_tooltip(&ctx, doc, layer, pointer, preview_start, preview_end, state.fps);
         }
     }
@@ -1301,7 +1346,7 @@ fn draw_clip(
             });
             let group_dropped = valid && state.kind == DragKind::Body && commit_group_drop(app, &ctx, doc, layer);
             if valid && !group_dropped {
-                let (new_start, new_end, _) = drag_values(state, pointer_x, &playback);
+                let (new_start, new_end, _) = drag_values(state, pointer_x, timeline, &playback);
                 let group = ctx.data(|data| data.get_temp::<MultiClipDrag>(group_drag_id));
                 if state.kind == DragKind::Body
                     && let Some(group) = group.filter(|group| group.doc == doc && group.source == layer && group.history == history_snapshot(app, doc))
@@ -1311,7 +1356,7 @@ fn draw_clip(
                         if let Err(error) = app.with_document(doc, |app| {
                             app.run(
                                 "timeline.editor.move",
-                                json!({"document":doc.0,"layers":group.layers.iter().map(|id|id.0).collect::<Vec<_>>(),"deltaFrames":delta,"ripple":app.ui.timeline.ripple_move}),
+                                json!({"document":doc.0,"layers":group.layers.iter().map(|id|id.0).collect::<Vec<_>>(),"deltaFrames":delta,"snapToleranceFrames":snap_tolerance(timeline, lane.width()),"ripple":app.ui.timeline.ripple_move}),
                             )
                         }) {
                             app.ui.status = error;
@@ -1326,7 +1371,7 @@ fn draw_clip(
                                 if let Err(error) = app.with_document(doc, |app| {
                                     app.run(
                                         "timeline.editor.move",
-                                        json!({"document":doc.0,"layers":[layer.0],"deltaFrames":delta,"ripple":app.ui.timeline.ripple_move}),
+                                        json!({"document":doc.0,"layers":[layer.0],"deltaFrames":delta,"snapToleranceFrames":snap_tolerance(timeline, lane.width()),"ripple":app.ui.timeline.ripple_move}),
                                     )
                                 }) {
                                     app.ui.status = error;
@@ -1947,7 +1992,7 @@ pub fn show(app: &mut PhotoStoreApp, ui: &mut Ui, timeline: &Timeline, lane_widt
                 let pointer_x = ui.input(|input| input.pointer.latest_pos().map_or(lane.left(), |p| p.x));
                 let (visible_start, visible_end) = drag
                     .filter(|state| state.doc == doc && state.history == history && state.duration == timeline.duration.max(1))
-                    .map_or((start, end), |state| still_drag_range(state, pointer_x, lane.width()));
+                    .map_or((start, end), |state| still_drag_range(state, pointer_x, lane.width(), timeline, &[layer]));
                 let duration = timeline.duration.max(1) as f32;
                 let left = lane.left() + lane.width() * visible_start as f32 / duration;
                 let right = lane.left() + lane.width() * visible_end as f32 / duration;
@@ -1983,7 +2028,7 @@ pub fn show(app: &mut PhotoStoreApp, ui: &mut Ui, timeline: &Timeline, lane_widt
                 });
                 let selected = app.session.active().and_then(|session| session.active_layer) == Some(layer);
                 let (press_edge, handle_stopped, hovered_handle) = still_resize_controls(
-                    ui, doc, layer, history, start, end, timeline.duration.max(1), lane.width(), timeline.project_rate().as_f64(), rect, editable,
+                    ui, doc, layer, history, start, end, timeline.duration.max(1), (visible_start, visible_end), timeline.project_rate().as_f64(), rect, editable,
                 );
                 if editable
                     && response.drag_started()
@@ -2003,7 +2048,7 @@ pub fn show(app: &mut PhotoStoreApp, ui: &mut Ui, timeline: &Timeline, lane_widt
                 };
                 if let Some(state) = finished_drag {
                     let x = response.interact_pointer_pos().map_or_else(|| ui.input(|i| i.pointer.latest_pos().map_or(state.x, |p| p.x)), |p| p.x);
-                    let (new_start, new_end) = still_drag_range(state, x, lane.width());
+                    let (new_start, new_end) = still_drag_range(state, x, lane.width(), timeline, &[layer]);
                     let current_range = document
                         .timeline
                         .as_ref()
@@ -2192,7 +2237,7 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                     action = Some(("timeline.nextFrame", json!({"document":doc.0})));
                 }
                 ui.separator();
-                if crate::icons::button(ui, "scan-line", 20.0, snap, "Snapping").clicked() {
+                if crate::icons::button(ui, "scan-line", 20.0, snap, "Snapping · Align moves and trims to clip edges above or below").clicked() {
                     snap = !snap;
                     action = Some(("timeline.editor.setModes", json!({"document":doc.0,"snapping":snap})));
                 }
@@ -2529,6 +2574,7 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                 let source = ui.ctx().data(|data| data.get_temp::<LayerId>(group_drag_key(doc)));
                 let previous_rows = ui.ctx().data(|data| data.get_temp::<Vec<GroupDropRow>>(group_rows_key(doc))).unwrap_or_default();
                 let mut current_rows = Vec::new();
+                ui.ctx().data_mut(|data| data.remove::<usize>(snap_guide_id(doc)));
                 let cross_row = source.zip(pointer).is_some_and(|(source, pointer)| {
                     previous_rows.iter().find(|row| view.rows.get(row.index).is_some_and(|r| r.layers.contains(&source)))
                         .is_some_and(|row| pointer.y < row.visible.top() || pointer.y > row.visible.bottom())
@@ -2723,9 +2769,11 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                                         let drag_id = Id::new(("still-clip-drag", doc.0, layer_id.0));
                                         let drag = ui.ctx().data(|data| data.get_temp::<StillDrag>(drag_id));
                                         let pointer_x = ui.input(|i| i.pointer.latest_pos().map_or(lane.left(), |p| p.x));
+                                        let single = [layer_id];
+                                        let edited = if selected_visual.contains(&layer_id) { selected_visual.as_slice() } else { &single };
                                         let (mut visible_start, mut visible_end) = drag
                                             .filter(|s| s.doc == doc && s.history == history && s.duration == duration)
-                                            .map_or((start, end), |s| still_drag_range(s, pointer_x, lane.width()));
+                                            .map_or((start, end), |s| still_drag_range(s, pointer_x, lane.width(), timeline, edited));
                                         if drag.is_some_and(|state| state.edge == 0) {
                                             let targets = app
                                                 .session
@@ -2744,11 +2792,16 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                                                 .session
                                                 .active()
                                                 .filter(|active| active.doc.id == doc)
-                                                .map(|active| photostore_engine::timeline_move_plan(&active.doc, &targets, &[], requested, app.ui.timeline.ripple_move));
+                                                .map(|active| photostore_engine::timeline_move_plan_with_tolerance(&active.doc, &targets, &[], requested, app.ui.timeline.ripple_move, snap_tolerance(timeline, lane.width())));
                                             if let Some((_, new_start, new_end)) = plan.and_then(|plan| plan.into_iter().find(|(id, _, _)| *id == layer_id)) {
                                                 visible_start = new_start;
                                                 visible_end = new_end;
                                             }
+                                        }
+                                        if let Some(state) = drag {
+                                            let edges = [visible_start, visible_end];
+                                            let active = match state.edge { 1 => &edges[..1], 2 => &edges[1..], _ => &edges[..] };
+                                            mark_alignment(ui.ctx(), doc, timeline, edited, active);
                                         }
                                         if drag.is_some_and(|state| state.edge == 0) {
                                             show_growth(ui.ctx(), doc, visible_end, duration);
@@ -2772,7 +2825,7 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                                             start,
                                             end,
                                             duration,
-                                            lane.width(),
+                                            (visible_start, visible_end),
                                             timeline.project_rate().as_f64(),
                                             rect,
                                             editable,
@@ -2819,7 +2872,7 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                                             if let Some(state) = state {
                                                 let group_dropped = state.doc == doc && state.history == history && state.duration == duration && state.edge == 0 && commit_group_drop(app, ui.ctx(), doc, layer_id);
                                                 let x = response.interact_pointer_pos().map_or(pointer_x, |p| p.x);
-                                                let (new_start, new_end) = still_drag_range(state, x, lane.width());
+                                                let (new_start, new_end) = still_drag_range(state, x, lane.width(), timeline, edited);
                                                 let unchanged = state.doc != doc
                                                     || state.history != history
                                                     || state.duration != duration
@@ -2850,7 +2903,7 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                                                         2 => ("timeline.editor.trimRight", json!({"document":doc.0,"layers":target_ids,"frame":new_end})),
                                                         _ => (
                                                             "timeline.editor.move",
-                                                            json!({"document":doc.0,"layers":target_ids,"deltaFrames":new_start as i64-start as i64,"ripple":app.ui.timeline.ripple_move}),
+                                                            json!({"document":doc.0,"layers":target_ids,"deltaFrames":new_start as i64-start as i64,"snapToleranceFrames":snap_tolerance(timeline, lane.width()),"ripple":app.ui.timeline.ripple_move}),
                                                         ),
                                                     };
                                                     if let Err(error) = app.with_document(doc, |app| app.run(command, params)) {
@@ -2909,6 +2962,18 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                     });
                 }
                 let released = ui.input(|input| !input.pointer.primary_down());
+                if !released && !cross_row && drop.is_none()
+                    && let Some(frame) = ui.ctx().data(|data| data.get_temp::<usize>(snap_guide_id(doc)))
+                    && let (Some(first), Some(last)) = (current_rows.first(), current_rows.last())
+                {
+                    let x = first.lane.left() + first.lane.width() * frame as f32 / duration as f32;
+                    if x >= first.visible.left() && x <= first.visible.right() {
+                        ui.painter().line_segment(
+                            [pos2(x, first.visible.top()), pos2(x, last.visible.bottom())],
+                            egui::Stroke::new(1.5, egui::Color32::from_rgb(0, 221, 200)),
+                        );
+                    }
+                }
                 ui.ctx().data_mut(|data| {
                     data.insert_temp(group_rows_key(doc), current_rows);
                     if released {

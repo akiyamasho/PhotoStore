@@ -894,3 +894,7 @@ Linked movie imports bound declared sample counts by presentation duration at th
 Zoom is view state. Fit shows the project at 100% and leaves duration untouched. Wheel and pinch gestures anchor to the pointer. Keyboard and toolbar zoom keep the visible playhead in place or use the viewport center. Move previews may cross the old end and the existing move command commits the new duration. Explicit duration and Fit timeline to content remain available.
 
 A cross-row body drag targets the closest visual clip across the destination lane. The clip midpoint selects before or after. Same-row movement retains narrow insertion targets. The existing Video Group command sequences individual layers on a shared row without reparenting the document tree.
+
+## 2026-12-13 — Visual timeline snapping
+
+Convert ten UI points to the nearest whole number of frames at the current scale for interactive moves and trims. The move command accepts an optional snapToleranceFrames parameter so previews and committed moves use the same distance. Omitting the parameter retains three frames for existing clients. Trims resolve a legal clip boundary before sending the exact frame to the trim command. The alignment guide is transient.

@@ -8,12 +8,11 @@ PhotoStore is a Rust-native image editor maintained as a personal fork of PhotoC
 
 ## Install
 
-Download the macOS Apple Silicon package from [PhotoStore releases](https://github.com/akiyamasho/PhotoStore/releases). For a local install, use Rust stable 1.95+:
+[Download PhotoStore 0.21.11 for Apple Silicon](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.21.11) · [Release notes](docs/releases/0.21.11.md)
 
-PhotoStore 0.21.1 includes Notebook View for layered documents. Select **Notebook** in the Layers panel to draw on one page at a time. Stable-release checks are under **Help → Check for
-Updates…**, using existing GitHub CLI (`gh`) authentication. The macOS app and CLI use the
-persistent local PhotoStore signing certificate. See [in-app updates](docs/app-updates.md) and
-the [0.21.1 release notes](docs/releases/0.21.1.md).
+Use **Help → Check for Updates…** to check stable releases with your existing GitHub CLI authentication. The macOS app and CLI use the persistent local PhotoStore signing certificate. See [in-app updates](docs/app-updates.md).
+
+To install from source, use Rust stable 1.95+.
 
 ```sh
 CARGO_BUILD_JOBS=1 cargo install --path apps/photostore --bin photostore --locked
@@ -27,6 +26,22 @@ CARGO_BUILD_JOBS=1 cargo build --release -p photostore -p photostore-cli
 ./target/release/photostore
 ./target/release/photostore-cli --help
 ```
+
+## Video Timeline
+
+Turn on **Snapping** in the timeline toolbar. Drag a video or still clip horizontally in its row, or drag either trim handle. A turquoise line shows when an edge aligns with a clip start or end above or below. Turn snapping off for free positioning. Zoom in to make finer adjustments.
+
+| Action | macOS controls |
+| --- | --- |
+| Zoom in or out | Use the slider, ⌘+ or ⌘− over the timeline |
+| Zoom around the pointer | Hold ⌘ and turn the MX Master thumb wheel over the tracks |
+| Scroll horizontally | Hold ⇧ and turn the wheel |
+| Show the whole timeline | Click **Fit** or press ⇧Z |
+| Create a Video Group | Drag onto another row. Drop on the left half to insert before or the right half to insert after |
+| Extend the timeline | Move a clip beyond the end or increase **Duration (frames)** |
+| Remove unused time | Click **Fit timeline to content** |
+
+See the [timeline controls release notes](docs/releases/0.21.10.md) and [cropped export and layer clip notes](docs/releases/0.21.9.md) for details and verification limits.
 
 ## Notebook View
 
@@ -42,7 +57,7 @@ CARGO_BUILD_JOBS=1 cargo build --release -p photostore -p photostore-cli
 
 ![Pages dialog showing four pages with thumbnails, search and reorder controls](docs/screenshots/0.21.1/notebook-pages.webp)
 
-[Download PhotoStore 0.21.1 for Apple Silicon](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.21.1).
+[Notebook View release notes](docs/releases/0.21.1.md)
 
 ## Earlier releases
 

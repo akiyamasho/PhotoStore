@@ -369,55 +369,59 @@ pub(crate) fn ensure_tracks(doc: &mut photostore_doc::Document) -> Result<()> {
     }
     Ok(())
 }
-fn snapped_move_delta(doc: &photostore_doc::Document, selected: &[LayerId], selected_audio: &[u64], requested: i64) -> i64 {
+fn snapped_move_delta(doc: &photostore_doc::Document, selected: &[LayerId], selected_audio: &[u64], requested: i64, tolerance: usize) -> i64 {
+    if requested == 0 { return 0; }
     let Some(timeline) = doc.timeline.as_ref() else { return requested };
-    let selected_set: std::collections::HashSet<_> = selected.iter().copied().collect();
-    let mut targets = Vec::<usize>::new();
-    if timeline.snapping {
-        targets.push(timeline.current);
-        targets.extend(timeline.markers.iter().map(|marker| marker.frame));
-        targets.extend(timeline.layer_ranges.iter().filter(|range| !selected_set.contains(&range.layer)).flat_map(|range| [range.start, range.end]));
+    if !timeline.snapping { return requested; }
+    let mut selected_tree = std::collections::HashSet::new();
+    for id in selected {
+        selected_tree.insert(*id);
+        if let Some(layer) = doc.layer(*id) { collect_tree_ids(layer, &mut selected_tree); }
+    }
+    let mut targets = Vec::<(usize, u8)>::new();
+    {
+        targets.push((timeline.current, 1));
+        targets.extend(timeline.markers.iter().map(|marker| (marker.frame, 1)));
+        targets.extend(timeline.layer_ranges.iter().filter(|range| !selected_tree.contains(&range.layer)).flat_map(|range| [(range.start, 0), (range.end, 0)]));
         let fps = timeline.project_rate().as_f64();
-        targets.extend(timeline.audio_tracks.iter().flat_map(|track| track.clips.iter())
-            .filter(|clip| !selected_audio.contains(&clip.id))
+        targets.extend(timeline.audio_tracks.iter().flat_map(|track| track.clips.iter().map(move |clip| (track, clip)))
+            .filter(|(track, clip)| !selected_audio.contains(&clip.id) && !clip.linked_video.is_some_and(|id| selected_tree.contains(&id)) && !track.owner_layer.is_some_and(|id| selected_tree.contains(&id)))
+            .map(|(_, clip)| clip)
             .flat_map(|clip| [clip.start_seconds, clip.start_seconds + clip.duration_seconds])
             .filter(|seconds| seconds.is_finite() && *seconds >= 0.0 && *seconds * fps <= 1_000_000.0)
-            .map(|seconds| (seconds * fps).round() as usize));
+            .map(|seconds| ((seconds * fps).round() as usize, 1)));
     }
-    let mut candidates = Vec::<(i64, i64)>::new();
+    // Keep just the closest feasible adjustment even on a wide, zoomed-out timeline.
+    let mut best: Option<(i64, u8, i64)> = None;
+    let mut consider = |edge: usize| {
+        let proposed = edge as i128 + i128::from(requested);
+        for &(target, priority) in &targets {
+            let distance = target as i128 - proposed;
+            if distance.abs() > tolerance.min(MAX_TIMELINE_FRAMES) as i128 { continue; }
+            let adjustment = distance as i64;
+            let Some(delta) = requested.checked_add(adjustment) else { continue };
+            if best.is_none_or(|(d, p, _)| (adjustment.abs(), priority) < (d, p)) {
+                best = Some((adjustment.abs(), priority, delta));
+            }
+        }
+    };
     for id in selected {
-        let Some(range) = timeline.layer_ranges.iter().find(|range| range.layer == *id) else { continue };
-        for target in &targets {
-            for edge in [range.start, range.end] {
-                let proposed = edge as i128 + i128::from(requested);
-                let adjustment = *target as i128 - proposed;
-                if adjustment.abs() <= 3 {
-                    let Some(adjustment) = i64::try_from(adjustment).ok() else { continue };
-                    let Some(result) = requested.checked_add(adjustment) else { continue };
-                    candidates.push((adjustment.abs(), result));
-                }
-            }
+        if let Some(range) = timeline.layer_ranges.iter().find(|range| range.layer == *id) {
+            consider(range.start);
+            consider(range.end);
         }
     }
-    if timeline.snapping {
+    if !selected_audio.is_empty() {
         let fps = timeline.project_rate().as_f64();
-        for clip in timeline.audio_tracks.iter().flat_map(|track| track.clips.iter()).filter(|clip| selected_audio.contains(&clip.id)) {
+        for clip in timeline.audio_tracks.iter().flat_map(|track| &track.clips).filter(|clip| selected_audio.contains(&clip.id)) {
             for edge in [clip.start_seconds, clip.start_seconds + clip.duration_seconds] {
-                if !edge.is_finite() || edge < 0.0 || edge * fps > 1_000_000.0 { continue; }
-                let proposed = (edge * fps).round() as i128 + i128::from(requested);
-                for target in &targets {
-                    let adjustment = *target as i128 - proposed;
-                    if adjustment.abs() <= 3 {
-                        if let Ok(adjustment) = i64::try_from(adjustment) {
-                            if let Some(result) = requested.checked_add(adjustment) { candidates.push((adjustment.abs(), result)); }
-                        }
-                    }
+                if edge.is_finite() && edge >= 0.0 && edge * fps <= MAX_TIMELINE_FRAMES as f64 {
+                    consider((edge * fps).round() as usize);
                 }
             }
         }
     }
-    candidates.sort_by_key(|candidate| candidate.0);
-    candidates.first().map_or(requested, |candidate| candidate.1)
+    best.map_or(requested, |candidate| candidate.2)
 }
 fn main_track_move_plan(
     doc: &photostore_doc::Document,
@@ -458,7 +462,8 @@ fn main_track_move_plan(
     Ok(Some(plan))
 }
 pub fn preview_move_delta(doc: &photostore_doc::Document, selected: &[LayerId], requested: i64) -> i64 {
-    let delta = snapped_move_delta(doc, selected, &[], requested);
+    if requested == 0 { return 0; }
+    let delta = snapped_move_delta(doc, selected, &[], requested, 3);
     if let Ok(Some(plan)) = main_track_move_plan(doc, selected, delta, "timeline.editor.move") {
         if let Some(id) = selected.first() {
             if let Some((old, new_start, _)) = plan.iter().find(|(range, _, _)| range.layer == *id) {
@@ -469,8 +474,14 @@ pub fn preview_move_delta(doc: &photostore_doc::Document, selected: &[LayerId], 
     delta
 }
 pub fn preview_move_plan(doc: &photostore_doc::Document, selected: &[LayerId], selected_audio: &[u64], requested: i64, ripple: bool) -> Vec<(LayerId, usize, usize)> {
-    let delta = snapped_move_delta(doc, selected, selected_audio, requested);
+    preview_move_plan_with_tolerance(doc, selected, selected_audio, requested, ripple, 3)
+}
+pub fn preview_move_plan_with_tolerance(doc: &photostore_doc::Document, selected: &[LayerId], selected_audio: &[u64], requested: i64, ripple: bool, tolerance: usize) -> Vec<(LayerId, usize, usize)> {
+    let delta = snapped_move_delta(doc, selected, selected_audio, requested, tolerance);
     let Some(timeline) = doc.timeline.as_ref() else { return Vec::new() };
+    if requested == 0 {
+        return selected.iter().filter_map(|id| timeline.layer_ranges.iter().find(|range| range.layer == *id).map(|range| (*id, range.start, range.end))).collect();
+    }
     if let Ok(Some(plan)) = main_track_move_plan(doc, selected, delta, "timeline.editor.move") {
         let main_track_id = timeline.visual_tracks.iter().find(|track| track.kind == VisualTrackKind::Main).map(|track| track.id);
         let mut main_ids: std::collections::HashSet<_> = plan.iter().map(|(range, _, _)| range.layer).collect();
@@ -548,7 +559,7 @@ pub fn preview_move_audio_plan(
     ripple: bool,
 ) -> Vec<(u64, f64, f64)> {
     let Some(timeline) = doc.timeline.as_ref() else { return Vec::new() };
-    let delta = snapped_move_delta(doc, selected, selected_audio, requested);
+    let delta = snapped_move_delta(doc, selected, selected_audio, requested, 3);
     let mut shifts: std::collections::HashMap<u64, i64> = selected_audio.iter().map(|id| (*id, delta)).collect();
     if timeline.linked_selection {
         let visual = preview_move_plan(doc, selected, selected_audio, requested, ripple);
@@ -1308,6 +1319,11 @@ fn move_clips(s: &mut Session, p: &Value) -> Result<Value> {
     } else if s.timeline_selected_audio_document == Some(document_id) { s.timeline_selected_audio.clone() } else { Vec::new() };
     if selected.is_empty() && selected_audio.is_empty() { return Err(bad(cmd, "select at least one visual or audio clip")); }
     let delta = p.get("deltaFrames").and_then(Value::as_i64).ok_or_else(|| bad(cmd, "`deltaFrames` must be an integer"))?;
+    let tolerance = match p.get("snapToleranceFrames") {
+        None => 3,
+        Some(value) => value.as_u64().and_then(|value| usize::try_from(value).ok()).filter(|value| *value <= MAX_TIMELINE_FRAMES)
+            .ok_or_else(|| bad(cmd, format!("`snapToleranceFrames` must be an unsigned integer at most {MAX_TIMELINE_FRAMES}")))?,
+    };
     let ripple = p.get("ripple").and_then(Value::as_bool).unwrap_or(false);
     if delta == 0 {
         return full_info(s, json!([]));
@@ -1316,7 +1332,7 @@ fn move_clips(s: &mut Session, p: &Value) -> Result<Value> {
         require_video_mode(doc, cmd)?;
         ensure_tracks(doc)?;
         let duration_edit = prepare_duration_edit(doc);
-        let delta = snapped_move_delta(doc, &selected, &selected_audio, delta);
+        let delta = snapped_move_delta(doc, &selected, &selected_audio, delta, tolerance);
         for id in &selected {
             check_unlocked(doc, *id, cmd)?;
         }
@@ -3810,7 +3826,7 @@ pub fn specs() -> Vec<CommandSpec> {
     vec![
         spec!("timeline.editor.select", "Select Timeline Clips", "{document?:DocId,layers?:[id],audio?:[id],frame?,track?}", |s, p| select(s, p)),
         spec!("timeline.editor.insertVideoGroup", "Insert Clip in Video Group", "{source:id,target:id,side:before|after}", |s, p| insert_video_group(s, p)),
-        spec!("timeline.editor.move", "Move Timeline Clips", "{layers?:[id],audio?:[clipId],deltaFrames,ripple?:bool}", |s, p| move_clips(s, p)),
+        spec!("timeline.editor.move", "Move Timeline Clips", "{layers?:[id],audio?:[clipId],deltaFrames,ripple?:bool,snapToleranceFrames?:uint}", |s, p| move_clips(s, p)),
         spec!("timeline.editor.trimLeft", "Trim Clips Left", "{layers?:[id],frame?:playhead}", |s, p| trim(s, p, true)),
         spec!("timeline.editor.trimRight", "Trim Clips Right", "{layers?:[id],frame?:playhead}", |s, p| trim(s, p, false)),
         spec!("timeline.editor.extendToTimelineEnd", "Extend Clips to Timeline End", "{layers?:[id]}", |s, p| extend_to_timeline_end(s, p)),

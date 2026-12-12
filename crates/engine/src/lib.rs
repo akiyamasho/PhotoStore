@@ -133,6 +133,7 @@ pub use timeline_editor_cmds::{
     preview_move_audio_plan as timeline_move_audio_plan,
     preview_move_delta as timeline_move_delta,
     preview_move_plan as timeline_move_plan,
+    preview_move_plan_with_tolerance as timeline_move_plan_with_tolerance,
     sample_property as sample_timeline_property,
 };
 pub use video_cmds::{render_video_with, sample_keyframe_transform, source_frame_for_layer, source_time_for_layer, sync as sync_video};
