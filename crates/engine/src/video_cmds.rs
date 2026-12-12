@@ -124,12 +124,7 @@ pub(crate) fn open_linked_movie(
     let info = crate::media_backend::probe(path).map_err(media_error)?;
     crate::media_backend::ensure_sdr(&info).map_err(media_error)?;
     let source_fps = movie_fps(&info, fps_override)?;
-    let count = info
-        .frame_count
-        .or_else(|| {
-            let n = (info.duration_seconds * info.fps.as_f64()).ceil();
-            n.is_finite().then_some(n as u64)
-        })
+    let count = crate::media_backend::playable_frames(&info)
         .filter(|n| *n > 0 && *n <= 1_000_000 && *n <= usize::MAX as u64)
         .ok_or_else(|| EngineError::Other("movie frame count must be between 1 and 1000000".into()))?;
     let first = start.unwrap_or(0);
@@ -454,7 +449,7 @@ pub fn source_frame_for_layer(doc: &Document, layer: &Layer, timeline_frame: usi
 
 /// Map a linked clip to native source presentation seconds without first rounding to a
 /// nominal frame index. Existing interpreted-FPS and trim metadata retain their meaning.
-fn linked_source_seconds(cur: usize, timeline_fps: f64, video: &VideoData, range: Option<&photostore_doc::LayerTimelineRange>) -> Result<f64> {
+fn linked_source_seconds(doc: &Document, cur: usize, timeline_fps: f64, video: &VideoData, range: Option<&photostore_doc::LayerTimelineRange>) -> Result<f64> {
     let backing = video.movie_backing.as_ref().ok_or_else(|| EngineError::Other("video has no linked movie backing".into()))?;
     let native_fps = f64::from(backing.source_fps);
     let interpreted_fps = f64::from(video.fps);
@@ -468,6 +463,17 @@ fn linked_source_seconds(cur: usize, timeline_fps: f64, video: &VideoData, range
         return Err(EngineError::Other("linked movie has an invalid source-time mapping".into()));
     }
     let end = backing.trim_out_frame.min(backing.frame_count - 1).saturating_add(1) as f64 / native_fps;
+    // Older projects can contain coded packets outside the visible edit list.
+    // Hold the last projectable sample without rewriting the saved edit or work area.
+    if let Some(metadata) = video.asset_id.and_then(|id| doc.media_assets.iter().find(|a| a.id == id))
+        .and_then(|a| a.metadata.as_ref()?.video.as_ref())
+    {
+        let duration = metadata.duration_seconds;
+        if duration.is_finite() && duration > 0.0 && seconds >= duration {
+            let last = ((duration * native_fps - 1e-7).ceil() - 1.0).max(0.0) / native_fps;
+            return Ok(last.min((end - 1e-9).max(0.0)));
+        }
+    }
     // The trim end is exclusive. Preserve sub-frame source time throughout the last hold.
     Ok(seconds.min((end - 1e-9).max(backing.trim_in_frame as f64 / native_fps)))
 }
@@ -477,7 +483,7 @@ pub fn source_time_for_layer(doc: &Document, layer: &Layer, timeline_frame: usiz
     let video = layer.video.as_ref().ok_or_else(|| EngineError::Other(format!("layer {:?} has no video source", layer.id)))?;
     let fps = doc.timeline.as_ref().map_or(30.0, |t| t.project_rate().as_f64());
     let range = doc.timeline.as_ref().and_then(|t| t.layer_ranges.iter().find(|range| range.layer == layer.id));
-    linked_source_seconds(timeline_frame, fps, video, range)
+    linked_source_seconds(doc, timeline_frame, fps, video, range)
 }
 
 /// Whether all linked movie layers currently sampled in this document have a decoded frame ready.
@@ -492,7 +498,7 @@ pub(crate) fn linked_frame_status(doc: &Document) -> Result<bool> {
         let Some(video) = layer.video.as_ref() else { continue };
         check_live_movie_source(doc,video).map_err(EngineError::Other)?;
         if video.movie_backing.is_none() { continue; }
-        let seconds = linked_source_seconds(cur, fps, video, ranges.iter().find(|r| r.layer == layer.id))?;
+        let seconds = linked_source_seconds(doc, cur, fps, video, ranges.iter().find(|r| r.layer == layer.id))?;
         let photostore_doc::VideoSource::File { path } = &video.source else { return Err(EngineError::Other("linked movie has no original source path".into())) };
         match movie_source_frame_for_video(doc,video,path,seconds,PixelFormat{mode:photostore_color::ColorMode::Rgb,..doc.pixel_format()},None,&[]) {
             Ok(Some(frame)) => validate_linked_movie_frame(doc, video, &frame.surface, frame.reduced)?,
@@ -516,11 +522,11 @@ pub(crate) fn request_presentation_frame(doc:&Document,frame:usize)->Result<bool
         check_live_movie_source(doc,video).map_err(EngineError::Other)?;
         let photostore_doc::VideoSource::File{path}=&video.source else{return Err(EngineError::Other("linked movie has no original source".into()));};
         let range=timeline.layer_ranges.iter().find(|range|range.layer==layer.id);
-        let seconds=linked_source_seconds(frame,fps,video,range)?;
+        let seconds=linked_source_seconds(doc, frame,fps,video,range)?;
         let mut times=Vec::new();
         if range.and_then(|range|range.playback.as_ref()).is_none_or(|playback|playback.speed_curve.is_empty()) {
             let end=timeline.duration.min(range.map_or(usize::MAX,|range|range.end));
-            for at in frame..frame.saturating_add(16).min(end){times.push(linked_source_seconds(at,fps,video,range)?);}
+            for at in frame..frame.saturating_add(16).min(end){times.push(linked_source_seconds(doc, at,fps,video,range)?);}
         }
         use std::hash::{Hash,Hasher};
         let mut identity=std::collections::hash_map::DefaultHasher::new();
@@ -547,7 +553,7 @@ pub(crate) fn preview_window_ready(doc:&Document,frame:usize)->Result<bool> {
         check_live_movie_source(doc,video).map_err(EngineError::Other)?;
         let photostore_doc::VideoSource::File{path:source_path}=&video.source else{return Err(EngineError::Other("linked movie has no original source path".into()));};
         let range=timeline.layer_ranges.iter().find(|range|range.layer==layer.id);
-        let current=linked_source_seconds(frame,fps,video,range)?;
+        let current=linked_source_seconds(doc, frame,fps,video,range)?;
         let window=regular_preview_window(doc,&layer_path,layer,video,frame,fps,range,current);
         let times=window.as_deref().unwrap_or(std::slice::from_ref(&current));
         use std::hash::{Hash,Hasher};
@@ -577,7 +583,7 @@ fn regular_preview_window(
     times.push(current);
     for at in frame+1..=end {
         if !linked_movie_layer_visible(doc,path,layer,at,timeline_states_at(timeline,at).map(Vec::as_slice)) {return None;}
-        let Ok(seconds)=linked_source_seconds(at,fps,video,range) else{return None};
+        let Ok(seconds)=linked_source_seconds(doc, at,fps,video,range) else{return None};
         times.push(seconds);
     }
     let step=times[1]-times[0];
@@ -704,6 +710,7 @@ fn movie_source_frame_for_video(doc:&Document,video:&VideoData,path:&str,seconds
 }
 
 fn movie_source_frames_for_video(doc:&Document,video:&VideoData,path:&str,seconds:f64,format:PixelFormat,consumer:Option<u64>,times:&[f64])->std::result::Result<Vec<Option<LinkedMovieFrame>>,String> {
+    if let Some(frame)=export_crop_frame(path,seconds,format) { return Ok(vec![Some(frame)]); }
     let optimized=linked_preview_decode(doc,video);
     let requested=optimized.map(|(size,_)|size);
     let surfaces=movie_source_frames_with_size(path,seconds,format,consumer,times,requested)?;
@@ -761,7 +768,7 @@ fn sync_layers(geometry: &Document, layers: &mut [Layer], cur: usize, timeline_f
                         crate::movie_cache::note_error("linked movie backing has no original file source".into());
                         return None;
                     };
-                    let seconds = match linked_source_seconds(cur, timeline_fps, v, ranges.iter().find(|range| range.layer == l.id)) {
+                    let seconds = match linked_source_seconds(geometry, cur, timeline_fps, v, ranges.iter().find(|range| range.layer == l.id)) {
                         Ok(seconds) => seconds,
                         Err(error) => {
                             crate::movie_cache::note_error(error.to_string());
@@ -777,7 +784,7 @@ fn sync_layers(geometry: &Document, layers: &mut [Layer], cur: usize, timeline_f
                         if prefetch && range.and_then(|r|r.playback.as_ref()).is_none_or(|p|p.speed_curve.is_empty()) {
                             let end=geometry.timeline.as_ref().map_or(cur+1,|t|t.duration).min(range.map_or(usize::MAX,|r|r.end));
                             for frame in cur..cur.saturating_add(16).min(end) {
-                                if let Ok(time)=linked_source_seconds(frame,timeline_fps,v,range) {times.push(time);}
+                                if let Ok(time)=linked_source_seconds(geometry, frame,timeline_fps,v,range) {times.push(time);}
                             }
                         }
                         movie_source_frame_for_video(geometry,v,path,seconds,PixelFormat{mode:photostore_color::ColorMode::Rgb,..geometry.pixel_format()},Some(identity.finish()),&times).ok().flatten().map(|frame|(frame.surface,frame.placement,frame.reduced))
@@ -2141,7 +2148,7 @@ fn reload_frame(s: &mut Session, _p: &Value) -> Result<Value> {
     }
     let frames = if is_movie_path(&path) {
         let info = crate::media_backend::probe(&path).map_err(media_error)?;
-        let count = info.frame_count.unwrap_or(1).saturating_sub(1);
+        let count = crate::media_backend::playable_frames(&info).unwrap_or(1).saturating_sub(1);
         let ctx = crate::jobs::JobCtx::new();
         decode_movie_frames(&path, fmt, Some(0), Some(count), None, &ctx)?.0
     } else {
@@ -2202,7 +2209,7 @@ fn frames_to_layers(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let frames = if is_movie_path(&path) {
         let info = crate::media_backend::probe(&path).map_err(media_error)?;
-        let count = info.frame_count.unwrap_or(1).saturating_sub(1);
+        let count = crate::media_backend::playable_frames(&info).unwrap_or(1).saturating_sub(1);
         let ctx = crate::jobs::JobCtx::new();
         decode_movie_frames(&path, fmt, Some(0), Some(count), None, &ctx)?.0
     } else {
@@ -2278,6 +2285,90 @@ pub(crate) fn original_output_snapshot(doc:&Document)->Result<Option<Document>> 
     validate_export_sources(&original)?;
     sync_export_frame(&mut original)?;
     Ok(Some(original))
+}
+
+// Export-only decoder state is local to the rendering thread and never enters the preview cache.
+// The narrow eligibility rules avoid changing effects, masks, animated placement or source clocks.
+struct ExportCropPlan {
+    path:String,
+    info:crate::media_backend::MediaInfo,
+    crop:(u32,u32,u32,u32),
+    placement:Homography,
+    step:f64,
+    format:PixelFormat,
+    decoder:Option<crate::media_backend::PreviewDecoder>,
+    origin:f64,
+    index:u64,
+    last:Option<Surface>,
+    disabled:bool,
+}
+thread_local! { static EXPORT_CROP:std::cell::RefCell<Option<ExportCropPlan>> = const { std::cell::RefCell::new(None) }; }
+struct ExportCropScope;
+impl ExportCropScope {
+    fn enter(doc:&Document)->Self {
+        EXPORT_CROP.with(|state| *state.borrow_mut()=export_crop_plan(doc));
+        Self
+    }
+}
+impl Drop for ExportCropScope { fn drop(&mut self) { EXPORT_CROP.with(|state| *state.borrow_mut()=None); } }
+
+fn export_crop_plan(doc:&Document)->Option<ExportCropPlan> {
+    if doc.layers.len()!=1 { return None; }
+    let layer=&doc.layers[0];
+    if layer.mask.is_some() || layer.vector_mask.is_some() || !layer.effects.items.is_empty()
+        || layer.position_animation.is_some() || layer.transform_animation.is_some() || layer.clipped
+        || !matches!(layer.content,LayerContent::Raster(_)) { return None; }
+    let timeline=doc.timeline.as_ref()?;
+    if timeline.mode!=photostore_doc::TimelineMode::Video
+        || timeline.property_frames.iter().any(|row| !row.is_empty())
+        || timeline.frame_states.iter().any(|row| !row.is_empty()) { return None; }
+    let video=layer.video.as_ref()?;
+    if video.movie_backing.is_none() || video.playback.awaiting_video_timeline || !video.keyframes.is_empty() { return None; }
+    let range=timeline.layer_ranges.iter().find(|range|range.layer==layer.id);
+    if range.and_then(|range|range.playback.as_ref()).is_some_and(|p|!p.speed_curve.is_empty()) { return None; }
+    let (px,py)=integer_translation(&Homography(video.placement))?;
+    let (ax,ay)=crate::position_cmds::sample_layer_position(doc,layer,timeline.current);
+    let x=i64::from(px)+i64::from(ax); let y=i64::from(py)+i64::from(ay);
+    let bounds=linked_movie_trusted_metadata_bounds(doc,video)?;
+    let w=i64::from(bounds.width()); let h=i64::from(bounds.height());
+    let x0=(-x).max(0).min(w); let y0=(-y).max(0).min(h);
+    let x1=(i64::from(doc.size.width)-x).max(0).min(w);
+    let y1=(i64::from(doc.size.height)-y).max(0).min(h);
+    if x1<=x0 || y1<=y0 || (x0==0 && y0==0 && x1==w && y1==h) { return None; }
+    let photostore_doc::VideoSource::File{path}=&video.source else { return None };
+    let info=crate::media_backend::probe(path).ok()?;
+    if i64::from(info.width)!=w || i64::from(info.height)!=h { return None; }
+    let start=range.map_or(0,|range|range.start);
+    if range.is_some_and(|range|start.saturating_add(1)>=range.end) { return None; }
+    let a=linked_source_seconds(doc, start,timeline.project_rate().as_f64(),video,range).ok()?;
+    let b=linked_source_seconds(doc, start.saturating_add(1),timeline.project_rate().as_f64(),video,range).ok()?;
+    let step=b-a;
+    if !step.is_finite() || !(0.001..=10.0).contains(&step) { return None; }
+    let placement=Homography([1.0,0.0,f64::from(px)+x0 as f64,0.0,1.0,f64::from(py)+y0 as f64,0.0,0.0,1.0]);
+    Some(ExportCropPlan { path:path.clone(),info,crop:(x0 as u32,y0 as u32,(x1-x0) as u32,(y1-y0) as u32),placement,step,
+        format:PixelFormat{mode:photostore_color::ColorMode::Rgb,..doc.pixel_format()},decoder:None,origin:0.0,index:0,last:None,disabled:false })
+}
+
+fn export_crop_frame(path:&str,seconds:f64,format:PixelFormat)->Option<LinkedMovieFrame> {
+    EXPORT_CROP.with(|state| {
+        let mut state=state.borrow_mut(); let plan=state.as_mut()?;
+        if plan.disabled || plan.path!=path || plan.format!=format { return None; }
+        if let Some(last)=&plan.last {
+            let previous=plan.origin+plan.index as f64*plan.step;
+            if (seconds-previous).abs()<=1e-8 { return Some(LinkedMovieFrame{surface:last.clone(),placement:plan.placement,reduced:true}); }
+            if (seconds-(previous+plan.step)).abs()>1e-8 { plan.disabled=true; plan.decoder=None; return None; }
+            plan.index=plan.index.saturating_add(1);
+        } else {
+            plan.origin=seconds;
+            match crate::media_backend::PreviewDecoder::start_export_crop(Path::new(path),&plan.info,seconds,plan.step,format,plan.crop) {
+                Ok(decoder)=>plan.decoder=Some(decoder), Err(_)=>{plan.disabled=true;return None;}
+            }
+        }
+        match plan.decoder.as_mut().and_then(|decoder|decoder.next_frame().ok().flatten()) {
+            Some(surface)=>{plan.last=Some(surface.clone());Some(LinkedMovieFrame{surface,placement:plan.placement,reduced:true})},
+            None=>{plan.disabled=true;plan.decoder=None;None}
+        }
+    })
 }
 
 fn sync_export_frame(doc:&mut Document)->Result<()> {
@@ -2402,6 +2493,7 @@ fn render_video(s: &mut Session, p: &Value) -> Result<Value> {
                 let profile=crate::color_cmds::composite_profile(&base);
                 let color=photostore_cms::Transform::new(&profile,photostore_cms::builtin::Builtin::Srgb.profile(),photostore_cms::Intent::RelativeColorimetric,true).map_err(|e|EngineError::Other(format!("movie color transform failed: {e}")))?;
                 let mut doc=base.clone();
+                let _crop_scope=ExportCropScope::enter(&base);
                 crate::media_backend::write_video_from_frames(
                     &path,
                     &cfg,
@@ -2547,6 +2639,7 @@ fn render_document_with(
 ) -> Result<Value> {
     let _blocking = crate::movie_cache::BlockingScope::enter();
     validate_export_sources(base)?;
+    let _crop_scope=ExportCropScope::enter(base);
     let dir = p.get("dir").and_then(Value::as_str).unwrap_or("");
     let format = p.get("format").and_then(Value::as_str).unwrap_or("png");
     let total_frames = base.timeline.as_ref().map_or(1, |t| t.duration).max(1);

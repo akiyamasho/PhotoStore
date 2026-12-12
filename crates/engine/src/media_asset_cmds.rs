@@ -65,7 +65,7 @@ fn asset_metadata(path: &str, need_video: bool, need_audio: bool) -> Result<Medi
         Some(MediaVideoMetadata {
             width: info.width,
             height: info.height,
-            frame_count: info.frame_count,
+            frame_count: crate::media_backend::playable_frames(info),
             frame_rate,
             duration_seconds: info.duration_seconds,
             codec: info.codec_name.clone(),

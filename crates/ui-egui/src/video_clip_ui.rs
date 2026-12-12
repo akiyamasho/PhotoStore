@@ -1506,7 +1506,7 @@ fn delete_targets(app: &PhotoStoreApp, doc: DocId, clicked: LayerId, timeline: &
                     .selected_layers
                     .iter()
                     .copied()
-                    .filter(|id| active.doc.layer(*id).is_some_and(|layer| layer.video.is_some()) || timeline.layer_ranges.iter().any(|range| range.layer == *id))
+                    .filter(|id| *id == clicked || active.doc.layer(*id).is_some_and(|layer| layer.video.is_some()) || timeline.layer_ranges.iter().any(|range| range.layer == *id))
                     .map(|id| id.0)
                     .collect()
             } else {
@@ -2066,7 +2066,7 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
     let selected_visual: Vec<_> = selected_layers
         .iter()
         .copied()
-        .filter(|id| document.layer(*id).is_some_and(|layer| layer.video.is_some()) || timeline.layer_ranges.iter().any(|range| range.layer == *id))
+        .filter(|id| document.layer(*id).is_some())
         .collect();
     let selected_clip = !selected_visual.is_empty();
     let tokens = Tokens::get(parent.ctx());
@@ -2647,9 +2647,10 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                                     } else if crate::audio_ui::draw_audio_layer_in_row(app, ui, timeline, lane, layer_id, &view.audio_by_owner, snap) {
                                         // Imported audio layers use this row for their editable waveform;
                                         // do not draw the empty raster layer-range placeholder beneath it.
-                                    } else if let Some(range) = range {
-                                        let start = range.start;
-                                        let end = range.end;
+                                    } else {
+                                        // Untimed visual layers already cover the project in the compositor.
+                                        // Render that implicit span until the first timeline edit stores it.
+                                        let (start, end) = range.map_or((0, duration), |r| (r.start, r.end));
                                         let drag_id = Id::new(("still-clip-drag", doc.0, layer_id.0));
                                         let drag = ui.ctx().data(|data| data.get_temp::<StillDrag>(drag_id));
                                         let pointer_x = ui.input(|i| i.pointer.latest_pos().map_or(lane.left(), |p| p.x));
@@ -2663,7 +2664,7 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                                                 .filter(|active| active.doc.id == doc)
                                                 .map(|active| {
                                                     if active.selected_layers.contains(&layer_id) {
-                                                        active.selected_layers.iter().copied().filter(|id| timeline.layer_ranges.iter().any(|range| range.layer == *id)).collect::<Vec<_>>()
+                                                        active.selected_layers.iter().copied().filter(|id| active.doc.layer(*id).is_some()).collect::<Vec<_>>()
                                                     } else {
                                                         vec![layer_id]
                                                     }
@@ -2712,7 +2713,7 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                                             egui::Color32::from_rgb(83, 124, 154)
                                         };
                                         painter.rect_filled(rect.intersect(lane), 3.0, if selected { tokens.accent } else { color });
-                                        paint_clip_thumbnails(app, ui, &document, layer, Some(range), rect);
+                                        paint_clip_thumbnails(app, ui, &document, layer, range, rect);
                                         let label = if view.audio_by_owner.contains_key(&layer_id) {
                                             format!("♪ {} · Audio", layer.name)
                                         } else if matches!(layer.content, photostore_doc::LayerContent::Smart(_)) {
@@ -2725,7 +2726,7 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                                         if response.clicked() {
                                             if razor_mode {
                                                 report_timeline_result(app, |app| app.with_document(doc, |app| {
-                                                    app.run("timeline.editor.split", json!({"document":doc.0,"layer":layer_id.0,"frame":frame}))
+                                                    app.run("timeline.editor.split", json!({"document":doc.0,"layers":[layer_id.0],"frame":frame}))
                                                 }));
                                             } else {
                                                 clear_key_selection(ui.ctx(), doc.0);
@@ -2763,8 +2764,7 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                                                                     .iter()
                                                                     .copied()
                                                                     .filter(|id| {
-                                                                        active.doc.layer(*id).is_some_and(|candidate| candidate.video.is_some())
-                                                                            || timeline.layer_ranges.iter().any(|range| range.layer == *id)
+                                                                        active.doc.layer(*id).is_some()
                                                                     })
                                                                     .collect()
                                                             } else {

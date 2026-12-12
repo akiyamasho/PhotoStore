@@ -1443,6 +1443,16 @@ fn parse_rational(s: &str) -> Result<Rational> {
     Ok(Rational::new(n as u32, d as u32))
 }
 
+// An edit list can hide coded packets that nb_frames still counts. Linked clips
+// use the presentation clock, while frame-index decoding retains the raw count.
+pub(crate) fn playable_frames(info: &MediaInfo) -> Option<u64> {
+    let span = info.duration_seconds * info.fps.as_f64();
+    if !span.is_finite() || span <= 0.0 { return info.frame_count; }
+    let limit = (span - 1e-7).ceil().max(1.0) as u64;
+    Some(info.frame_count.unwrap_or(limit).min(limit))
+}
+
+
 pub fn decode_single_frame(path: impl AsRef<Path>, index: u64, format: PixelFormat) -> Result<Surface> {
     let info = probe(path.as_ref())?;
     if index > i64::MAX as u64 {
@@ -1520,6 +1530,7 @@ pub(crate) struct PreviewDecoder {
     raw_frames:u64,
     hardware:bool,
     hardware_fallback_used:bool,
+    export_crop:Option<(u32,u32,u32,u32)>,
 }
 fn videotoolbox_preview_eligible(info:&MediaInfo)->bool {
     cfg!(all(target_os="macos",target_arch="aarch64")) && info.codec_name.as_deref()==Some("h264") &&
@@ -1538,21 +1549,30 @@ impl PreviewDecoder {
         let compact_matrix=if native_preview {compact_preview_matrix(info,format,width,height)}else{None};
         let compact_ramps=if compact_matrix.is_some(){compact_transfer_ramps(info)?}else{None};
         let hardware=videotoolbox_preview_eligible(info);
-        if !hardware {return Self::start_with_backend(path,info,seconds,step,format,width,height,false,compact_matrix,compact_ramps);}
-        match Self::start_with_backend(path,info,seconds,step,format,width,height,true,compact_matrix,compact_ramps) {
+        if !hardware {return Self::start_with_backend(path,info,seconds,step,format,width,height,false,compact_matrix,compact_ramps,None);}
+        match Self::start_with_backend(path,info,seconds,step,format,width,height,true,compact_matrix,compact_ramps,None) {
             Ok(decoder)=>Ok(decoder),
             Err(original)=>{
                 HARDWARE_PREVIEW_FALLBACKS.fetch_add(1,std::sync::atomic::Ordering::Relaxed);
-                Self::start_with_backend(path,info,seconds,step,format,width,height,false,compact_matrix,compact_ramps).map_err(|fallback|MediaBackendError::Process(format!("hardware preview failed to start ({original}); software fallback could not start: {fallback}")))
+                Self::start_with_backend(path,info,seconds,step,format,width,height,false,compact_matrix,compact_ramps,None).map_err(|fallback|MediaBackendError::Process(format!("hardware preview failed to start ({original}); software fallback could not start: {fallback}")))
             }
         }
     }
-    fn start_with_backend(path:&Path,info:&MediaInfo,seconds:f64,step:f64,format:PixelFormat,width:u32,height:u32,hardware:bool,compact_matrix:Option<photostore_raster::Nv12Matrix>,compact_ramps:Option<[[u8;256];3]>)->Result<Self> {
+    /// Full-resolution original source, converted before an exact pixel crop. The source codec
+    /// still decodes its coded frame; only the exported region crosses the pipe and becomes tiles.
+    pub(crate) fn start_export_crop(path:&Path,info:&MediaInfo,seconds:f64,step:f64,format:PixelFormat,crop:(u32,u32,u32,u32))->Result<Self> {
+        let (x,y,width,height)=crop;
+        if x.checked_add(width).is_none_or(|v| v>info.width) || y.checked_add(height).is_none_or(|v| v>info.height) {
+            return Err(MediaBackendError::InvalidInput("export crop exceeds original movie bounds".into()));
+        }
+        Self::start_with_backend(path,info,seconds,step,format,width,height,false,None,None,Some(crop))
+    }
+    fn start_with_backend(path:&Path,info:&MediaInfo,seconds:f64,step:f64,format:PixelFormat,width:u32,height:u32,hardware:bool,compact_matrix:Option<photostore_raster::Nv12Matrix>,compact_ramps:Option<[[u8;256];3]>,export_crop:Option<(u32,u32,u32,u32)>)->Result<Self> {
         ensure_sdr(info)?;
         if !seconds.is_finite() || seconds<0.0 || seconds>=info.duration_seconds || !step.is_finite() || !(0.001..=10.0).contains(&step)
             || width==0 || height==0 || width>MAX_DIMENSION || height>MAX_DIMENSION {return Err(MediaBackendError::InvalidInput("invalid sequential preview geometry/time".into()));}
         let compact_preview=compact_matrix.is_some();
-        let rgb24=!compact_preview&&opaque_8bit_source(info);
+        let rgb24=!compact_preview&&export_crop.is_none()&&opaque_8bit_source(info);
         if u64::from(width)*u64::from(height)>MAX_FRAME_BYTES/4 {return Err(MediaBackendError::InvalidInput("sequential RGBA projection exceeds the decode allocation bound".into()));}
         let channels=if compact_preview {3usize}else if rgb24 {3usize}else{4usize};
         let per=(width as usize).checked_mul(height as usize).and_then(|n|n.checked_mul(channels)).and_then(|n|if compact_preview {n.checked_div(2)}else{Some(n)}).filter(|n|*n<=MAX_FRAME_BYTES as usize)
@@ -1564,7 +1584,9 @@ impl PreviewDecoder {
         if let Some(codec)=decoder_codec(info) {command.args(["-c:v",codec]);}
         command.args(["-ss",&format!("{:.6}",(seconds*1_000_000.0).floor()/1_000_000.0),"-i"]).arg(path);
         let mut filter=preview_sampling_filter(seconds, step);
-        if (width,height)!=(info.width,info.height) {filter.push_str(&format!(",scale={width}:{height}:flags=bilinear"));}
+        if let Some((x,y,w,h))=export_crop {
+            filter.push_str(&format!(",format=rgba,crop={w}:{h}:{x}:{y}:exact=1"));
+        } else if (width,height)!=(info.width,info.height) {filter.push_str(&format!(",scale={width}:{height}:flags=bilinear"));}
         let pixel_format=if compact_preview {"nv12"}else if rgb24 {"rgb24"}else{"rgba"};
         let mut child=command.args(["-map","0:v:0","-an","-sn","-dn","-vf",&filter,"-f","rawvideo","-pix_fmt",pixel_format,"pipe:1"])
             .stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
@@ -1598,7 +1620,7 @@ impl PreviewDecoder {
             }
         }) {Ok(reader)=>reader,Err(error)=>{let _=child.kill();let _=child.wait();return Err(error.into());}};
         PREVIEW_STREAM_LAUNCHES.fetch_add(1,std::sync::atomic::Ordering::Relaxed);
-        Ok(Self{child,receiver:Some(receiver),recycle:Some(recycle),reader:Some(reader),stderr,info:info.clone(),format,width,height,rgb24,compact_preview,compact_matrix,compact_ramps,path:path.to_path_buf(),origin_seconds:seconds,step,raw_frames:0,hardware,hardware_fallback_used:false})
+        Ok(Self{child,receiver:Some(receiver),recycle:Some(recycle),reader:Some(reader),stderr,info:info.clone(),format,width,height,rgb24,compact_preview,compact_matrix,compact_ramps,path:path.to_path_buf(),origin_seconds:seconds,step,raw_frames:0,hardware,hardware_fallback_used:false,export_crop})
     }
     fn read_raw_packet(&mut self)->Result<Option<Vec<u8>>> {
         let packet=self.receiver.as_ref().ok_or_else(||MediaBackendError::Process("preview stream retired".into()))?
@@ -1640,7 +1662,7 @@ impl PreviewDecoder {
         self.retire_owned();
         self.hardware=false;self.hardware_fallback_used=true;
         HARDWARE_PREVIEW_FALLBACKS.fetch_add(1,std::sync::atomic::Ordering::Relaxed);
-        match Self::start_with_backend(&self.path,&self.info,seconds,self.step,self.format,self.width,self.height,false,self.compact_matrix,self.compact_ramps) {
+        match Self::start_with_backend(&self.path,&self.info,seconds,self.step,self.format,self.width,self.height,false,self.compact_matrix,self.compact_ramps,self.export_crop) {
             Ok(mut replacement)=>{
                 // Transfer process ownership only after the old hardware pipe has been fully retired.
                 std::mem::swap(&mut self.child,&mut replacement.child);

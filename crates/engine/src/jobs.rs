@@ -417,7 +417,7 @@ fn media_kind(name: &str) -> Option<MediaKind> {
 }
 
 fn movie_frame_count(info: &crate::media_backend::MediaInfo) -> Result<usize> {
-    let count = info.frame_count.map(|count| count as f64).unwrap_or_else(|| (info.duration_seconds * info.fps.as_f64()).ceil());
+    let count = crate::media_backend::playable_frames(info).unwrap_or(0) as f64;
     if !count.is_finite() || count < 1.0 || count > MAX_OPEN_MEDIA_FRAMES as f64 {
         return Err(EngineError::Other(format!("movie frame count must be between 1 and {MAX_OPEN_MEDIA_FRAMES}")));
     }

@@ -882,3 +882,9 @@ The command reuses the persisted Background convention, an opaque raster at the 
 ## 2026-12-13 — Sequential video groups
 
 Dragging a single timed clip to a clip edge uses one undoable `timeline.editor.insertVideoGroup` edit. A group uses existing visual track membership and clip ranges. The layer tree and compositing order stay intact. The destination sequence starts at its first clip and grows into available blank time before extending the project. Materializing implicit movie ranges keeps source duration separate from project duration. [Design and interaction notes](design/2026-12-13/video-group-drop/prompt.md)
+
+## 2026-12-13 — Visual layer clips and movie export
+
+Untimed visual layers display their existing full-project visibility as editable clips. The first timing edit stores the range. Audio rows keep their waveforms. [Design reference](design/2026-12-13/non-video-clips/prompt.md)
+
+Linked movie imports bound declared sample counts by presentation duration at the source rate. Saved projects with a longer timeline hold the final sample beyond that duration. Eligible single-layer exports decode from the original, crop after RGBA conversion for exact odd-pixel origins, and stream the visible rectangle to the compositor. Nonlinear sampling and complex geometry retain the general path.
