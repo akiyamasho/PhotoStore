@@ -870,3 +870,7 @@ For eligible Normal stacks above 64 sources, the GPU compositor evaluates the ex
 ## 2026-11-24 — Window activation with mouse and pen
 
 AppKit consumes the primary contact that activates the macOS editor. This handles mouse and tablet input before either reaches a canvas tool. The vendored egui-winit 0.36.2 bridge sets winit’s native first-mouse attribute at window creation. Once egui exposes this attribute through its viewport builder, the desktop app can set it directly. [Interaction design](design/2026-11-24/window-activation/prompt.md)
+
+## 2026-12-12 — Background From Layer
+
+The command reuses the persisted Background convention, an opaque raster at the bottom of the stack with transparency and position locked. It renders the selected top-level pixel layer in isolation over the current background color within the canvas, preserving layer identity and baking masks, effects and opacity into the result. The document transaction captures the pre-conversion layer for undo. A document with an existing Background or an ineligible selection disables the command.

@@ -52,6 +52,33 @@ fn has_background(s: &Session) -> std::result::Result<(), String> {
     d.doc.layers.first().filter(|l| is_background(l)).map(|_| ()).ok_or_else(|| "the document has no Background layer".into())
 }
 
+fn can_make_background(s: &Session) -> std::result::Result<(), String> {
+    let d = s.active().ok_or("no document open")?;
+    if d.doc.layers.first().is_some_and(photostore_compose::advanced::is_background) {
+        return Err("the document already has a Background layer".into());
+    }
+    if d.selected_layers().len() != 1 {
+        return Err("select one pixel layer".into());
+    }
+    let layer = active_layer(s)?;
+    let index = d.doc.layers.iter().position(|l| l.id == layer.id).ok_or("select a top-level pixel layer")?;
+    if !matches!(layer.content, LayerContent::Raster(_)) {
+        return Err("select a pixel layer".into());
+    }
+    if layer.locks.all || layer.locks.position || layer.locks.pixels {
+        return Err("unlock the layer before converting it".into());
+    }
+    if layer.link_group.is_some() || layer.clipped || d.doc.layers.get(index + 1).is_some_and(|l| l.clipped) {
+        return Err("release the layer links or clipping before converting it".into());
+    }
+    if layer.video.is_some() || layer.opacity_animation.is_some() || layer.position_animation.is_some()
+        || layer.transform_animation.is_some() || d.doc.timeline.as_ref().is_some_and(|t| t.layer_ranges.iter().any(|r| r.layer == layer.id))
+    {
+        return Err("the Background cannot have animation or a timeline range".into());
+    }
+    Ok(())
+}
+
 /// The layers a layer-style command acts on: as [`crate::layer_multi_cmds::targets`], but with
 /// several layers selected only those `fits` (the Background carries no style, Clear needs one).
 pub(crate) fn style_targets(s: &Session, p: &Value, fits: impl Fn(&Layer) -> bool) -> Result<Vec<LayerId>> {
@@ -430,6 +457,31 @@ fn layer_from_background(s: &mut Session) -> Result<Value> {
     Ok(json!({"layer": id.0}))
 }
 
+fn background_from_layer(s: &mut Session) -> Result<Value> {
+    let id = layer_param(s, &Value::Null)?;
+    let [r, g, b, _] = s.tools.background;
+    s.edit("Background From Layer", |doc, _| {
+        let source = doc.remove(id).ok_or(EngineError::NoLayer(id))?;
+        let mut isolated = doc.clone();
+        let mut render_layer = source.clone();
+        render_layer.visible = true;
+        isolated.layers = vec![render_layer];
+        let surface = photostore_compose::flatten_to_surface(&isolated, doc.pixel_format(), Some([r, g, b]));
+
+        let mut background = Layer::new("Background", LayerContent::Raster(surface));
+        background.id = id;
+        background.psd_id = source.psd_id;
+        background.visible = source.visible;
+        background.label = source.label;
+        background.private_recording = source.private_recording;
+        background.locks.transparency = true;
+        background.locks.position = true;
+        doc.layers.insert(0, background);
+        Ok(())
+    })?;
+    Ok(json!({"layer": id.0}))
+}
+
 fn unlock_background(l: &mut Layer) {
     l.name = "Layer 0".into();
     l.locks.transparency = false;
@@ -767,6 +819,7 @@ pub fn specs() -> Vec<CommandSpec> {
             Ok(json!({"changed": true}))
         }),
         spec!("layer.new.layerFromBackground", "Layer From Background…", &["Layer", "New"], None, "{}", has_background, |s, _| layer_from_background(s)),
+        spec!("layer.new.backgroundFromLayer", "Background From Layer", &["Layer", "New"], None, "{}", can_make_background, |s, _| background_from_layer(s)),
         spec!("layer.layerStyle.copyLayerStyle", "Copy Layer Style", &["Layer", "Layer Style"], None, r##"{"layer":id?}"##, has_layer, |s, p| {
             let id = layer_param(s, p)?;
             let l = s.active().and_then(|d| d.doc.layer(id)).ok_or(EngineError::NoLayer(id))?;
