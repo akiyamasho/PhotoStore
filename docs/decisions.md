@@ -878,3 +878,7 @@ The command reuses the persisted Background convention, an opaque raster at the 
 ## 2026-12-13 — Timeline track controls
 
 `timeline.editor.setTrack` with an explicit track ID and properties but no layers edits that track independently of clip selection. Explicit layers retain assignment semantics and locked-destination protection; a bare track ID retains selection-based assignment. Lock, mute and name changes do not repack Main-track timing. Existing document fields and undo transactions remain unchanged. [Design reference](design/2026-12-13/timeline-track-controls/prompt.md)
+
+## 2026-12-13 — Sequential video groups
+
+Dragging a single timed clip to a clip edge uses one undoable `timeline.editor.insertVideoGroup` edit. A group uses existing visual track membership and clip ranges. The layer tree and compositing order stay intact. The destination sequence starts at its first clip and grows into available blank time before extending the project. Materializing implicit movie ranges keeps source duration separate from project duration. [Design and interaction notes](design/2026-12-13/video-group-drop/prompt.md)

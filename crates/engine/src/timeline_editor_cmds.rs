@@ -136,6 +136,7 @@ pub(crate) fn set_explicit_duration(doc: &mut photostore_doc::Document, requeste
     if requested == 0 || requested > MAX_TIMELINE_FRAMES {
         return Err(format!("duration must be between 1 and {MAX_TIMELINE_FRAMES} frames"));
     }
+    materialize_movie_ranges(doc);
     let content_end = timeline_content_end(doc);
     let timeline = doc.timeline.as_mut().filter(|timeline| timeline.mode == photostore_doc::TimelineMode::Video)
         .ok_or_else(|| "no Video Timeline".to_string())?;
@@ -155,6 +156,43 @@ pub(crate) fn set_explicit_duration(doc: &mut photostore_doc::Document, requeste
     Ok(duration)
 }
 
+// Keep an imported movie's source span independent of blank project time.
+fn implicit_movie_end(video: &photostore_doc::VideoData, fps: f64) -> usize {
+    let source_fps = f64::from(video.fps.max(0.001));
+    let seconds = if video.movie_backing.is_some() {
+        video.len() as f64 / source_fps
+    } else {
+        (0..video.len())
+            .map(|frame| match video.frame_delays_ms.get(frame).copied().unwrap_or(0) {
+                0 => 1.0 / source_fps,
+                delay => f64::from(delay) / 1000.0,
+            })
+            .sum::<f64>()
+    };
+    let frames = ((seconds - video.playback.source_in_seconds).max(0.0) / video.playback.speed.max(0.01) * fps - 1e-7).ceil();
+    (frames as usize).clamp(1, MAX_TIMELINE_FRAMES)
+}
+
+fn materialize_movie_ranges(doc: &mut photostore_doc::Document) {
+    let Some(t) = doc.timeline.as_ref() else { return };
+    let fps = t.project_rate().as_f64();
+    let existing: std::collections::HashSet<_> = t.layer_ranges.iter().map(|r| r.layer).collect();
+    let missing: Vec<_> = doc
+        .walk()
+        .into_iter()
+        .filter_map(|(_, _, layer)| {
+            if existing.contains(&layer.id) {
+                return None;
+            }
+            let end = implicit_movie_end(layer.video.as_ref()?, fps);
+            Some(LayerTimelineRange { layer: layer.id, start: 0, end, enabled: true, playback: None })
+        })
+        .collect();
+    if let Some(t) = doc.timeline.as_mut() {
+        t.layer_ranges.extend(missing);
+    }
+}
+
 fn timeline_content_end(doc: &photostore_doc::Document) -> usize {
     let Some(timeline) = doc.timeline.as_ref().filter(|timeline| timeline.mode == photostore_doc::TimelineMode::Video) else { return 0 };
     let mut end = timeline.layer_ranges.iter().filter(|range| doc.layer(range.layer).is_some())
@@ -165,18 +203,7 @@ fn timeline_content_end(doc: &photostore_doc::Document) -> usize {
     for (_, _, layer) in doc.walk() {
         if timeline.layer_ranges.iter().any(|range| range.layer == layer.id) { continue; }
         let Some(video) = layer.video.as_ref() else { continue };
-        let source_fps = f64::from(video.fps.max(0.001));
-        let seconds = if video.movie_backing.is_some() {
-            video.len() as f64 / source_fps
-        } else {
-            (0..video.len()).map(|frame| match video.frame_delays_ms.get(frame).copied().unwrap_or(0) {
-                0 => 1.0 / source_fps,
-                delay => f64::from(delay) / 1000.0,
-            }).sum::<f64>()
-        };
-        let frames = ((seconds - video.playback.source_in_seconds).max(0.0)
-            / video.playback.speed.max(0.01) * fps - 1e-7).ceil();
-        if frames.is_finite() && frames > 0.0 { end = end.max((frames as usize).min(MAX_TIMELINE_FRAMES)); }
+        end = end.max(implicit_movie_end(video, fps));
     }
     for clip in timeline.audio_tracks.iter().flat_map(|track| &track.clips) {
         let seconds = clip.start_seconds + clip.duration_seconds;
@@ -281,7 +308,8 @@ pub(crate) fn ensure_tracks(doc: &mut photostore_doc::Document) -> Result<()> {
     }
     let duration = timeline.duration;
     let fps = timeline.project_rate().as_f64();
-    let mut ids: Vec<LayerId> = doc.layers.iter().map(|layer| layer.id).collect();
+    materialize_movie_ranges(doc);
+    let ids: Vec<LayerId> = doc.layers.iter().map(|layer| layer.id).collect();
     let entries: Vec<_> = ids
         .into_iter()
         .filter_map(|id| {
@@ -1439,6 +1467,182 @@ fn move_clips(s: &mut Session, p: &Value) -> Result<Value> {
     })?;
     full_info(s, json!({"layers":selected,"audio":selected_audio}))
 }
+// Insert one visual clip into a sequential row without changing the layer tree.
+fn insert_video_group(s: &mut Session, p: &Value) -> Result<Value> {
+    let cmd = "timeline.editor.insertVideoGroup";
+    let source = LayerId(p.get("source").and_then(Value::as_u64).ok_or_else(|| bad(cmd, "`source` must be a layer id"))?);
+    let target = LayerId(p.get("target").and_then(Value::as_u64).ok_or_else(|| bad(cmd, "`target` must be a layer id"))?);
+    let after = match p.get("side").and_then(Value::as_str) {
+        Some("before") => false,
+        Some("after") => true,
+        _ => return Err(bad(cmd, "`side` must be before or after")),
+    };
+    if source == target {
+        return Err(bad(cmd, "choose a different target clip"));
+    }
+    s.edit("Insert Clip in Video Group", |doc, _| {
+        require_video_mode(doc, cmd)?;
+        ensure_tracks(doc)?;
+        let duration_edit = prepare_duration_edit(doc);
+        let t = doc.timeline.as_ref().ok_or(EngineError::NoDocument)?;
+        let source_track = track_for(t, source).ok_or_else(|| bad(cmd, "source has no visual track"))?;
+        let target_track = track_for(t, target).ok_or_else(|| bad(cmd, "target has no visual track"))?;
+        let src = t.visual_tracks.iter().find(|track| track.id == source_track).ok_or_else(|| bad(cmd, "source track disappeared"))?;
+        let dst = t.visual_tracks.iter().find(|track| track.id == target_track).ok_or_else(|| bad(cmd, "target track disappeared"))?;
+        if src.locked || dst.locked {
+            return Err(bad(cmd, "source or destination track is locked"));
+        }
+        let mut dest = dst
+            .layers
+            .iter()
+            .map(|id| {
+                t.layer_ranges
+                    .iter()
+                    .find(|r| r.layer == *id)
+                    .cloned()
+                    .ok_or_else(|| bad(cmd, "destination contains a clip without a timeline range"))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        dest.sort_by_key(|r| (r.start, r.layer));
+        let source_range = t.layer_ranges.iter().find(|r| r.layer == source).cloned().ok_or_else(|| bad(cmd, "source has no timeline range"))?;
+        let source_base = t.layer_ranges.iter().filter(|r| src.layers.contains(&r.layer)).map(|r| r.start).min().unwrap_or(0);
+        let remaining = if source_track != target_track && src.layers.len() > 1 {
+            let mut ranges = src
+                .layers
+                .iter()
+                .filter(|id| **id != source)
+                .map(|id| {
+                    t.layer_ranges
+                        .iter()
+                        .find(|r| r.layer == *id)
+                        .cloned()
+                        .ok_or_else(|| bad(cmd, "source group contains a clip without a timeline range"))
+                })
+                .collect::<Result<Vec<_>>>()?;
+            ranges.sort_by_key(|r| (r.start, r.layer));
+            ranges
+        } else {
+            Vec::new()
+        };
+        let dest_base = dest.first().map_or(0, |r| r.start);
+        dest.retain(|r| r.layer != source);
+        let index = dest.iter().position(|r| r.layer == target).ok_or_else(|| bad(cmd, "target clip disappeared"))? + usize::from(after);
+        dest.insert(index, source_range);
+        let mut plans = Vec::new();
+        for (ranges, base) in [(&dest, dest_base), (&remaining, source_base)] {
+            let mut cursor = base;
+            for r in ranges {
+                if r.end <= r.start {
+                    return Err(bad(cmd, "clip has an invalid timeline range"));
+                }
+                let end = cursor
+                    .checked_add(r.end - r.start)
+                    .filter(|end| *end <= MAX_TIMELINE_FRAMES)
+                    .ok_or_else(|| bad(cmd, "video group exceeds timeline bounds"))?;
+                check_unlocked(doc, r.layer, cmd)?;
+                if doc.effective_locks(r.layer).position {
+                    return Err(bad(cmd, "clip position is locked"));
+                }
+                plans.push((r.clone(), cursor, end));
+                cursor = end;
+            }
+        }
+        let fps = t.project_rate().as_f64();
+        let mut trees = std::collections::HashSet::new();
+        let mut shifts = Vec::new();
+        for (range, start, _) in &plans {
+            let mut tree = std::collections::HashSet::new();
+            if let Some(layer) = doc.layer(range.layer) {
+                collect_tree_ids(layer, &mut tree);
+            }
+            if tree.iter().any(|id| trees.contains(id)) {
+                return Err(bad(cmd, "cannot group a layer with its ancestor"));
+            }
+            trees.extend(tree.iter().copied());
+            let shift = *start as i64 - range.start as i64;
+            if shift == 0 {
+                continue;
+            }
+            // The general move helper may discard pre-clip states shifted before frame zero.
+            // Grouping rejects that case to preserve all stored snapshots.
+            for rows in [&t.property_frames, &t.frame_states] {
+                if rows
+                    .iter()
+                    .enumerate()
+                    .any(|(frame, row)| (frame as i128 + shift as i128) < 0 && row.iter().any(|state| tree.contains(&state.layer)))
+                {
+                    return Err(bad(cmd, "grouping would move a stored timeline snapshot before frame zero"));
+                }
+            }
+            shifts.push((tree, clip_tree_ranges(doc, range.layer, range), shift));
+        }
+        let mut required = t.duration;
+        for (range, start, end) in &plans {
+            if *start != range.start {
+                move_clip_tree_keys(doc, range.layer, range, *start as i64 - range.start as i64, cmd)?;
+            }
+            let r = doc
+                .timeline
+                .as_mut()
+                .and_then(|t| t.layer_ranges.iter_mut().find(|r| r.layer == range.layer))
+                .ok_or_else(|| bad(cmd, "clip range disappeared"))?;
+            r.start = *start;
+            r.end = *end;
+            required = required.max(*end);
+        }
+        let t = doc.timeline.as_mut().ok_or(EngineError::NoDocument)?;
+        let mut linked_shifts = std::collections::HashMap::new();
+        for (tree, ranges, shift) in shifts {
+            for id in &tree {
+                linked_shifts.insert(*id, shift);
+            }
+            move_state_rows(&mut t.property_frames, &tree, &ranges, shift, &mut required, cmd)?;
+            move_state_rows(&mut t.frame_states, &tree, &ranges, shift, &mut required, cmd)?;
+        }
+        for track in &mut t.audio_tracks {
+            for clip in &mut track.clips {
+                if let Some(shift) = clip.linked_video.or(track.owner_layer).and_then(|id| linked_shifts.get(&id)) {
+                    let start = clip.start_seconds + *shift as f64 / fps;
+                    let end = start + clip.duration_seconds;
+                    if !start.is_finite() || start < 0.0 || !end.is_finite() || end * fps > MAX_TIMELINE_FRAMES as f64 {
+                        return Err(bad(cmd, "linked audio would exceed timeline bounds"));
+                    }
+                    clip.start_seconds = start;
+                    required = required.max((end * fps).ceil() as usize);
+                }
+            }
+        }
+        if source_track != target_track {
+            if let Some(track) = t.visual_tracks.iter_mut().find(|track| track.id == source_track) {
+                track.layers.retain(|id| *id != source);
+            }
+        }
+        let target_row = t.visual_tracks.iter_mut().find(|track| track.id == target_track).ok_or_else(|| bad(cmd, "target track disappeared"))?;
+        if target_row.layers.len() == 1 && !target_row.name.starts_with("Video Group") {
+            target_row.name = format!("Video Group {}", target_track);
+        }
+        target_row.layers = dest.iter().map(|r| r.layer).collect();
+        if source_track != target_track {
+            let removed_main = t.visual_tracks.iter().any(|tr| tr.id == source_track && tr.layers.is_empty() && tr.kind == VisualTrackKind::Main);
+            t.visual_tracks.retain(|tr| tr.id != source_track || !tr.layers.is_empty());
+            for (order, tr) in t.visual_tracks.iter_mut().enumerate() {
+                tr.order = order;
+                if removed_main && tr.id == target_track {
+                    tr.kind = VisualTrackKind::Main;
+                }
+            }
+        }
+        if required > t.duration {
+            t.duration = required;
+            t.frame_delays_ms.resize(required, 0);
+        }
+        reconcile_duration(doc, duration_edit);
+        crate::video_cmds::sync(doc);
+        Ok(())
+    })?;
+    full_info(s, json!({"source":source.0,"target":target.0,"side":if after {"after"} else {"before"}}))
+}
+
 fn trim(s: &mut Session, p: &Value, left: bool) -> Result<Value> {
     trim_with_tail_policy(s, p, left, false)
 }
@@ -3605,6 +3809,7 @@ macro_rules! spec {
 pub fn specs() -> Vec<CommandSpec> {
     vec![
         spec!("timeline.editor.select", "Select Timeline Clips", "{document?:DocId,layers?:[id],audio?:[id],frame?,track?}", |s, p| select(s, p)),
+        spec!("timeline.editor.insertVideoGroup", "Insert Clip in Video Group", "{source:id,target:id,side:before|after}", |s, p| insert_video_group(s, p)),
         spec!("timeline.editor.move", "Move Timeline Clips", "{layers?:[id],audio?:[clipId],deltaFrames,ripple?:bool}", |s, p| move_clips(s, p)),
         spec!("timeline.editor.trimLeft", "Trim Clips Left", "{layers?:[id],frame?:playhead}", |s, p| trim(s, p, true)),
         spec!("timeline.editor.trimRight", "Trim Clips Right", "{layers?:[id],frame?:playhead}", |s, p| trim(s, p, false)),

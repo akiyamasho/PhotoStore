@@ -117,6 +117,22 @@ fn paint_timeline_clip_label(ui: &Ui, rect: Rect, label: &str, tokens: &Tokens) 
     );
 }
 
+#[derive(Clone)]
+struct GroupDropRow { lane: Rect, visible: Rect, index: usize }
+#[derive(Clone, Copy)]
+struct GroupDrop { source: LayerId, target: LayerId, after: bool, x: f32 }
+fn group_drag_key(doc: DocId) -> Id { Id::new(("video-group-source", doc.0)) }
+fn group_drop_key(doc: DocId) -> Id { Id::new(("video-group-target", doc.0)) }
+fn group_rows_key(doc: DocId) -> Id { Id::new(("video-group-rows", doc.0)) }
+fn commit_group_drop(app: &mut PhotoStoreApp, ctx: &egui::Context, doc: DocId, source: LayerId) -> bool {
+    let drop = ctx.data(|data| data.get_temp::<GroupDrop>(group_drop_key(doc))).filter(|drop| drop.source == source);
+    if let Some(drop) = drop {
+        report_timeline_result(app, |app| app.with_document(doc, |app| app.run("timeline.editor.insertVideoGroup", json!({"document":doc.0,"source":source.0,"target":drop.target.0,"side":if drop.after {"after"} else {"before"}}))));
+    }
+    ctx.data_mut(|data| { data.remove::<LayerId>(group_drag_key(doc)); data.remove::<GroupDrop>(group_drop_key(doc)); });
+    drop.is_some()
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum DragKind {
     Body,
@@ -871,7 +887,7 @@ fn number_field(ui: &mut Ui, key: Id, label: &str, current: f64, range: std::ops
         ui.ctx().data_mut(|data| data.insert_temp(key, PendingNumber { source: current, value }));
         return None;
     }
-    let committed_value = pending.map_or(value, |pending| pending.value);
+    let committed_value = if response.changed() { value } else { pending.map_or(value, |pending| pending.value) };
     ui.ctx().data_mut(|data| data.remove::<PendingNumber>(key));
     (response.drag_stopped() || response.lost_focus() || response.changed() || enter).then_some(committed_value).filter(|value| (*value - current).abs() > 1e-9)
 }
@@ -1178,7 +1194,7 @@ fn draw_clip(
     let press_edge = press_origin.and_then(|point| resize_edge_at(point, rect, 8.0));
     if editable && response.drag_started() && press_edge.is_none() {
         if let Some(point) = press_origin.or_else(|| response.interact_pointer_pos()) {
-            ctx.data_mut(|data| data.insert_temp(key, capture(DragKind::Body, point.x)));
+            ctx.data_mut(|data| { data.insert_temp(key, capture(DragKind::Body, point.x)); data.insert_temp(group_drag_key(doc), layer); });
             let selected = app
                 .session
                 .active()
@@ -1258,7 +1274,8 @@ fn draw_clip(
                     },
                 )
             });
-            if valid {
+            let group_dropped = valid && state.kind == DragKind::Body && commit_group_drop(app, &ctx, doc, layer);
+            if valid && !group_dropped {
                 let (new_start, new_end, _) = drag_values(state, pointer_x, &playback);
                 let group = ctx.data(|data| data.get_temp::<MultiClipDrag>(group_drag_id));
                 if state.kind == DragKind::Body
@@ -2457,7 +2474,35 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                     Some(view)=>view,
                     None=>{let view=track_view(&document,timeline,authored_revision);ui.ctx().data_mut(|data|data.insert_temp(index_id,view.clone()));view}
                 };
-                for row in view.rows.iter() {
+                // Use the prior frame's visible row geometry so release works regardless of row order.
+                let pointer = ui.input(|input| input.pointer.latest_pos());
+                let source = ui.ctx().data(|data| data.get_temp::<LayerId>(group_drag_key(doc)));
+                let previous_rows = ui.ctx().data(|data| data.get_temp::<Vec<GroupDropRow>>(group_rows_key(doc))).unwrap_or_default();
+                let mut current_rows = Vec::new();
+                let drop = source.zip(pointer).and_then(|(source, pointer)| {
+                    if selected_visual.len() > 1 && selected_visual.contains(&source) { return None; }
+                    let row = previous_rows.iter().find(|row| row.visible.contains(pointer))?;
+                    let target_row = view.rows.get(row.index)?;
+                    let mut best = None;
+                    let mut distance = 14.0;
+                    for &(start, end, target) in &target_row.intervals {
+                        if target == source { continue; }
+                        for (after, frame) in [(false, start), (true, end)] {
+                            let x = row.lane.left() + row.lane.width() * frame as f32 / duration as f32;
+                            let dx = (pointer.x - x).abs();
+                            if dx <= distance {
+                                best = Some(GroupDrop { source, target, after, x });
+                                distance = dx;
+                            }
+                        }
+                    }
+                    best
+                });
+                ui.ctx().data_mut(|data| {
+                    data.remove::<GroupDrop>(group_drop_key(doc));
+                    if let Some(drop) = drop { data.insert_temp(group_drop_key(doc), drop); }
+                });
+                for (row_index, row) in view.rows.iter().enumerate() {
                     let track_id=row.id;let track_name=&row.name;let layers=&row.layers;let track_locked=row.locked;let track_muted=row.muted;
                     let row_height=row.height;
                     let row_rect=Rect::from_min_size(ui.next_widget_position(),vec2(ui.available_width(),row_height));
@@ -2548,6 +2593,7 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                             .show(ui, |ui| {
                                 let (lane, _) = ui.allocate_exact_size(vec2(lane_width, row_height), Sense::hover());
                                 let painter = ui.painter_at(lane);
+                                current_rows.push(GroupDropRow { lane, visible: lane.intersect(ui.clip_rect()), index: row_index });
                                 painter.rect_filled(lane, 0.0, tokens.field);
                                 painter.line_segment([lane.left_bottom(), lane.right_bottom()], egui::Stroke::new(1.0, tokens.separator));
                                 let stable_track_id = track_id.or_else(|| layers.first().map(|id| id.0)).unwrap_or(0);
@@ -2568,6 +2614,15 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                                 if blank_response.clicked() && !ui.input(|i| i.modifiers.shift || i.modifiers.command || i.modifiers.ctrl) {
                                     select_layers(app, doc, &[]);
                                     crate::audio_ui::clear_selection(ui.ctx(), doc);
+                                }
+                                if let Some(drop) = drop.filter(|drop| layers.contains(&drop.target)) {
+                                    let overlay = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Foreground, Id::new(("group-drop-overlay", doc.0)))).with_clip_rect(lane.intersect(ui.clip_rect()));
+                                    overlay.line_segment([pos2(drop.x, lane.top()+2.0), pos2(drop.x, lane.bottom()-2.0)], egui::Stroke::new(3.0, tokens.accent));
+                                    if let Some((start, end, _)) = view.rows.iter().flat_map(|r| r.intervals.iter()).find(|(_,_,id)| *id == drop.source) {
+                                        let width = lane.width() * end.saturating_sub(*start) as f32 / duration as f32;
+                                        let left = drop.x;
+                                        overlay.rect_filled(Rect::from_min_max(pos2(left, lane.top()+5.0), pos2(left+width, lane.bottom()-5.0)), 3.0, tokens.accent.gamma_multiply(0.3));
+                                    }
                                 }
                                 let visible=lane.intersect(ui.clip_rect());
                                 let first=((visible.left()-lane.left())/lane.width().max(1.0)*duration as f32).floor().max(0.0) as usize;
@@ -2683,20 +2738,20 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                                             && press_edge.is_none()
                                             && let Some(pos) = ui.input(|input| input.pointer.press_origin()).or_else(|| response.interact_pointer_pos())
                                         {
-                                            ui.ctx()
-                                                .data_mut(|data| data.insert_temp(drag_id, StillDrag { doc, history, x: pos.x, start, end, duration, edge: 0 }));
+                                            ui.ctx().data_mut(|data| { data.insert_temp(drag_id, StillDrag { doc, history, x: pos.x, start, end, duration, edge: 0 }); data.insert_temp(group_drag_key(doc), layer_id); });
                                         }
                                         if editable && (response.drag_stopped() || handle_stopped) {
                                             let state = ui.ctx().data(|data| data.get_temp::<StillDrag>(drag_id));
                                             ui.ctx().data_mut(|data| data.remove::<StillDrag>(drag_id));
                                             if let Some(state) = state {
+                                                let group_dropped = state.doc == doc && state.history == history && state.duration == duration && state.edge == 0 && commit_group_drop(app, ui.ctx(), doc, layer_id);
                                                 let x = response.interact_pointer_pos().map_or(pointer_x, |p| p.x);
                                                 let (new_start, new_end) = still_drag_range(state, x, lane.width());
                                                 let unchanged = state.doc != doc
                                                     || state.history != history
                                                     || state.duration != duration
                                                     || (new_start, new_end) == (start, end);
-                                                if !unchanged {
+                                                if !unchanged && !group_dropped {
                                                     let targets: Vec<_> = app
                                                         .session
                                                         .active()
@@ -2781,6 +2836,14 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                         let _ = lane_output.state.offset;
                     });
                 }
+                let released = ui.input(|input| !input.pointer.primary_down());
+                ui.ctx().data_mut(|data| {
+                    data.insert_temp(group_rows_key(doc), current_rows);
+                    if released {
+                        data.remove::<LayerId>(group_drag_key(doc));
+                        data.remove::<GroupDrop>(group_drop_key(doc));
+                    }
+                });
                 if marquee_finished {
                     let drag = ui.ctx().data(|data| data.get_temp::<MarqueeDrag>(marquee_id));
                     ui.ctx().data_mut(|data| data.remove::<MarqueeDrag>(marquee_id));
