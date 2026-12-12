@@ -597,3 +597,11 @@ only. The immutable tag `v0.16.0` points to exact source `a87fd1049844a41d456cbd
 - Installed the verified release at `/Applications/PhotoStore.app` and `/Users/computer/tools_bin/photostore-cli` by atomic replacement. The previous 0.21.0 app and CLI were retained as rollback copies.
 - SHA-256 of the Apple Silicon DMG is `232a7f17005b0d13618c94f50c9724f681a761fa6554452b34faf0c7395e9295`. SHA-256 of the CLI ZIP is `59ed09fdc90fce8b80a23a8895a9ae8f73630cf5f74654541175021246299d33`.
 - [Release captures and verification scope](screenshots/0.21.1/evidence.md).
+
+## 2026-12-12 — Background From Layer
+
+- [Stable release v0.21.8](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.21.8), release ID `479517493`, was published for Apple Silicon from `bf16184acaa36853ff8350e169e67eb727c672fb`. It includes Background From Layer ([issue #51](https://github.com/akiyamasho/PhotoStore/issues/51)) and the pending macOS window activation fix.
+- GitHub reports the same asset sizes and SHA-256 hashes as the verified local packages. DMG (`45,834,514` bytes): `ca985c21b544fcc9b49e32cb3417d19d96fc1677866d2aac2a706c0aabbb0216`. CLI ZIP (`34,627,882` bytes): `e4cb679760ce181ba03a4e8703e2187db59628d7e5e56730ffbf23b591554c44`. The release includes `SHA256SUMS`.
+- The DMG-mounted app and extracted CLI passed identity, commit, architecture, and strict signature verification. The local signing certificate uses hardened runtime. The packages are unnotarized. Native menu interaction awaits manual testing.
+- Installed those exact executables at `/Applications/PhotoStore.app` and `/Users/computer/tools_bin/photostore-cli`. Installed app executable SHA-256: `b307064e34dcecb29234c0a02847e1fcb3eab593537e4dc6b65fbe9c446e4a6c`. Installed CLI SHA-256: `f949bf47b28bda2c42335887259a58b9aaef086c8e031f504b45238df3be860d`. Both previous installations were retained for rollback.
+- The release build preserved the bundled Japanese fallback fonts. Scheduler suppression covered the build, publication, and installation. The release tag identifies the source of the binaries.
