@@ -612,3 +612,9 @@ only. The immutable tag `v0.16.0` points to exact source `a87fd1049844a41d456cbd
 - GitHub reports the same sizes and SHA-256 digests as the verified local Apple silicon artifacts. DMG (45,871,318 bytes) `c77df07e6b2903d4a4255c25afc6df17db692ebd250b30e6793ef94b265efe50`. CLI ZIP (34,638,351 bytes) `507c4826b2674c618ae0497f5f3a963fdcc1dd312f754da7ba8b6992e10b9a0a`. The release includes `SHA256SUMS`.
 - The mounted app and extracted CLI matched the exact source and production build identity. The artifacts use the local signing certificate with hardened runtime and are unnotarized. Native UI interactions await manual testing.
 - Installed the verified app at `/Applications/PhotoStore.app` with executable SHA-256 `1c54616de52d2d3342bec689d306307ad076ae7fba211bf6d01374f3484732bd`. The previous app remains at `/Applications/.PhotoStore.rollback.20261213-220011.76704.app`. The local scheduler remained disabled.
+
+## 2026-12-13 — Photo-print branding and README
+
+- [Stable release v0.21.13](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.21.13), release ID `480462485`, targets `6b5489539777c2ce77afd4e556ec627fdcf783fd`. The mounted production app contained the new PhotoStore icon.
+- The audited Apple silicon app and CLI matched the full source SHA and the published asset sizes and digests. DMG (45,324,408 bytes) `ca374daad754dda9ed600306ab1ba4a925102e3a2d21fe2ce95a67a1da2598fb`. CLI ZIP (34,637,078 bytes) `cfe6fd381f53c8e7203fca0c2f67086ba821d99b3076f47526d77cbf6a4bd533`. The release includes `SHA256SUMS`.
+- Both binaries use the local release certificate with hardened runtime and are unnotarized. Delivery covered publication. The local build scheduler stayed disabled.
