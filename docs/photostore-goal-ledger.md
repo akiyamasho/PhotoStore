@@ -605,3 +605,10 @@ only. The immutable tag `v0.16.0` points to exact source `a87fd1049844a41d456cbd
 - The DMG-mounted app and extracted CLI passed identity, commit, architecture, and strict signature verification. The local signing certificate uses hardened runtime. The packages are unnotarized. Native menu interaction awaits manual testing.
 - Installed those exact executables at `/Applications/PhotoStore.app` and `/Users/computer/tools_bin/photostore-cli`. Installed app executable SHA-256: `b307064e34dcecb29234c0a02847e1fcb3eab593537e4dc6b65fbe9c446e4a6c`. Installed CLI SHA-256: `f949bf47b28bda2c42335887259a58b9aaef086c8e031f504b45238df3be860d`. Both previous installations were retained for rollback.
 - The release build preserved the bundled Japanese fallback fonts. Scheduler suppression covered the build, publication, and installation. The release tag identifies the source of the binaries.
+
+## 2026-12-13 — Document tabs, Japanese labels, and video frame copy
+
+- [Stable release v0.21.12](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.21.12), release ID `480410890`, targets `843efc7e3cce151892c761d7b8ec77c740571bf2`. It includes Ctrl+Tab document cycling, Japanese catalog and UI fixes, and pixel copy from the video frame at the playhead.
+- GitHub reports the same sizes and SHA-256 digests as the verified local Apple silicon artifacts. DMG (45,871,318 bytes) `c77df07e6b2903d4a4255c25afc6df17db692ebd250b30e6793ef94b265efe50`. CLI ZIP (34,638,351 bytes) `507c4826b2674c618ae0497f5f3a963fdcc1dd312f754da7ba8b6992e10b9a0a`. The release includes `SHA256SUMS`.
+- The mounted app and extracted CLI matched the exact source and production build identity. The artifacts use the local signing certificate with hardened runtime and are unnotarized. Native UI interactions await manual testing.
+- Installed the verified app at `/Applications/PhotoStore.app` with executable SHA-256 `1c54616de52d2d3342bec689d306307ad076ae7fba211bf6d01374f3484732bd`. The previous app remains at `/Applications/.PhotoStore.rollback.20261213-220011.76704.app`. The local scheduler remained disabled.
