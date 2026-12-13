@@ -5,18 +5,19 @@
 //!
 //! A *local* monitor sees this app's events only, on the main thread, inside `-[NSApplication
 //! sendEvent:]` before the event reaches winit's view, so the sample is current when the UI
-//! handles the matching pointer event. The monitor passes every event through unchanged.
+//! handles the matching pointer event. A primary contact on an inactive window is used only
+//! for activation, including all drags through release.
 
 #![allow(unsafe_code)]
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
 
 use block2::RcBlock;
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
-use objc2_app_kit::{NSEvent, NSEventMask};
+use objc2_app_kit::{NSApplication, NSEvent, NSEventMask};
 
 use crate::appkit::{RawEvent, State};
 use crate::{Error, Sample, Update, deliver};
@@ -25,6 +26,27 @@ use crate::{Error, Sample, Update, deliver};
 pub struct Monitor {
     token: Retained<AnyObject>,
     _handler: RcBlock<dyn Fn(NonNull<NSEvent>) -> *mut NSEvent>,
+}
+
+#[derive(Debug, Eq, PartialEq)]
+enum PrimaryContact {
+    Forward,
+    Activate,
+    Consume,
+}
+
+fn primary_contact(suppress: &Cell<bool>, kind: usize, inactive_window: bool) -> PrimaryContact {
+    use crate::appkit::event_type::{LEFT_MOUSE_DOWN, LEFT_MOUSE_DRAGGED, LEFT_MOUSE_UP};
+    match kind {
+        LEFT_MOUSE_DOWN => {
+            // A new press also recovers if the previous release went to another application.
+            suppress.set(inactive_window);
+            if inactive_window { PrimaryContact::Activate } else { PrimaryContact::Forward }
+        }
+        LEFT_MOUSE_DRAGGED if suppress.get() => PrimaryContact::Consume,
+        LEFT_MOUSE_UP if suppress.replace(false) => PrimaryContact::Consume,
+        _ => PrimaryContact::Forward,
+    }
 }
 
 impl Monitor {
@@ -36,11 +58,43 @@ impl Monitor {
             return Err(Error::NotMainThread);
         }
         let state = RefCell::new(State::default());
+        let suppress = Cell::new(false);
         let handler = RcBlock::new(move |event: NonNull<NSEvent>| -> *mut NSEvent {
             // SAFETY: AppKit calls a local monitor's handler with the event it is about to
             // dispatch, a valid `NSEvent` that it keeps alive for the duration of the call; we
             // only borrow it within the call.
             let e: &NSEvent = unsafe { event.as_ref() };
+            let kind = e.r#type().0;
+            let activation = (kind == crate::appkit::event_type::LEFT_MOUSE_DOWN)
+                .then(|| {
+                    let mtm = MainThreadMarker::new()?;
+                    let app = NSApplication::sharedApplication(mtm);
+                    let window = e.window(mtm).or_else(|| app.windowWithWindowNumber(e.windowNumber()))?;
+                    let can_activate = window.isVisible()
+                        && window.canBecomeKeyWindow()
+                        && window.attachedSheet().is_none()
+                        && app.modalWindow().is_none_or(|modal| modal.windowNumber() == window.windowNumber());
+                    let app_is_active = app.isActive();
+                    (can_activate && (!app_is_active || !window.isKeyWindow())).then_some((app, window, app_is_active))
+                })
+                .flatten();
+            match primary_contact(&suppress, kind, activation.is_some()) {
+                PrimaryContact::Activate => {
+                    if let Some((app, window, app_is_active)) = activation {
+                        // This is a user contact addressed to our window. The activation API
+                        // also works on macOS 11, our minimum supported version.
+                        if !app_is_active {
+                            #[allow(deprecated)]
+                            app.activateIgnoringOtherApps(true);
+                        }
+                        window.makeKeyAndOrderFront(None);
+                    }
+                    deliver(&callback, None);
+                    return std::ptr::null_mut();
+                }
+                PrimaryContact::Consume => return std::ptr::null_mut(),
+                PrimaryContact::Forward => {}
+            }
             let raw = read(e);
             // The handler can't re-enter itself (AppKit runs it synchronously on the main
             // thread), but `try_borrow_mut` keeps a re-entrant call from panicking anyway.
@@ -53,9 +107,8 @@ impl Monitor {
             event.as_ptr()
         });
         let mask = NSEventMask(crate::appkit::event_mask());
-        // SAFETY: the handler returns the (non-null, valid) event it was given, as the API
-        // requires ("block's return must be a valid pointer or null"). We keep the block alive
-        // in `Monitor` as well, although AppKit copies it.
+        // SAFETY: The handler returns the valid event pointer it received or null to consume it.
+        // We keep the block alive in `Monitor`, although AppKit copies it.
         let token = unsafe { NSEvent::addLocalMonitorForEventsMatchingMask_handler(mask, &handler) };
         let token = token.ok_or_else(|| Error::Platform("addLocalMonitorForEventsMatchingMask returned nil".into()))?;
         Ok(Self { token, _handler: handler })
@@ -113,6 +166,18 @@ mod tests {
     use super::*;
     use objc2_core_graphics::{CGEvent, CGEventField, CGEventMouseSubtype, CGEventType, CGMouseButton};
     use objc2_foundation::NSPoint;
+
+    #[test]
+    fn activation_consumes_the_whole_primary_contact() {
+        use crate::appkit::event_type::{LEFT_MOUSE_DOWN, LEFT_MOUSE_DRAGGED, LEFT_MOUSE_UP, MOUSE_MOVED};
+        let suppress = Cell::new(false);
+        assert_eq!(primary_contact(&suppress, MOUSE_MOVED, true), PrimaryContact::Forward);
+        assert_eq!(primary_contact(&suppress, LEFT_MOUSE_DOWN, true), PrimaryContact::Activate);
+        assert_eq!(primary_contact(&suppress, LEFT_MOUSE_DRAGGED, false), PrimaryContact::Consume);
+        assert_eq!(primary_contact(&suppress, LEFT_MOUSE_UP, false), PrimaryContact::Consume);
+        assert_eq!(primary_contact(&suppress, LEFT_MOUSE_DOWN, false), PrimaryContact::Forward);
+        assert_eq!(primary_contact(&suppress, LEFT_MOUSE_UP, false), PrimaryContact::Forward);
+    }
 
     #[test]
     fn install_off_the_main_thread_is_an_error() {

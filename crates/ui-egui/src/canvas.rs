@@ -2515,6 +2515,32 @@ fn hand_pan_delta(
 /// Draw one canvas view and handle its input. `primary` = main window (tools active).
 pub fn canvas_view(app: &mut PhotoStoreApp, ui: &mut egui::Ui, idx: usize, rect: Rect, mut view: View, primary: bool) -> View {
     let ctx = ui.ctx().clone();
+    let mut allow_tools = true;
+    if primary && cfg!(target_os = "macos") {
+        let (focused, lost_focus, pressed, held, released) = ui.input(|input| {
+            (
+                input.focused,
+                input.events.iter().any(|event| matches!(event, egui::Event::WindowFocused(false))),
+                input.pointer.primary_pressed(),
+                input.pointer.primary_down(),
+                input.pointer.primary_released(),
+            )
+        });
+        let cutoff = egui::Id::new(("macos-canvas-focus-cutoff", ctx.viewport_id()));
+        if (lost_focus || !focused) && (app.press_stroke || app.live_stroke.is_some()) {
+            app.drag = None;
+            app.live_stroke = None;
+            app.press_stroke = false;
+            ctx.data_mut(|data| data.insert_temp(cutoff, true));
+        }
+        // A release left over from the cancelled stroke must not be interpreted as a click.
+        allow_tools = focused && ctx.data_mut(|data| {
+            if pressed || (!held && !released) {
+                data.remove::<bool>(cutoff);
+            }
+            !data.get_temp::<bool>(cutoff).unwrap_or(false)
+        });
+    }
     // `View::zoom` is device pixels per document pixel; this canvas's geometry is in its own
     // viewport's egui points. A document window can sit on another display with a different
     // scale, so only the primary canvas records `app.ppp` for the frame's shared helpers
@@ -2968,7 +2994,7 @@ pub fn canvas_view(app: &mut PhotoStoreApp, ui: &mut egui::Ui, idx: usize, rect:
     if hand_panning.is_some() {
         // The tool cursors below are skipped while panning: the fist is set here (#2196).
         ctx.set_cursor_icon(crate::tool_cursor::hand(&ctx, true));
-    } else if primary && !bar_active {
+    } else if primary && !bar_active && allow_tools {
         let mods = ui.input(|i| i.modifiers);
         // An ⌥-click the window manager took never arrives; say so (alt_grab.rs).
         crate::alt_grab::watch(app, &ctx, egui::Id::new(("pc-alt-grab", idx)), rect, tool, !under_dialog);

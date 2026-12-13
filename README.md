@@ -34,7 +34,7 @@ Select an area and choose **Edit → Generative Fill…** to generate a change o
 
 ## Install and run
 
-[Download PhotoStore 0.21.14 for Apple Silicon](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.21.14) · [Release notes](docs/releases/0.21.14.md)
+[Download PhotoStore 0.21.15 for Apple Silicon](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.21.15) · [Release notes](docs/releases/0.21.15.md)
 
 The macOS app and CLI use PhotoStore's local release signing certificate. From the app, choose **Help → Check for Updates…** to check for stable releases using your authenticated GitHub CLI. [In-app update setup](docs/app-updates.md)
 
