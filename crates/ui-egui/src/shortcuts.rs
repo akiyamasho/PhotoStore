@@ -348,6 +348,9 @@ fn dispatch_timeline_shortcuts(app: &mut PhotoStoreApp, ctx: &egui::Context) -> 
     if focus == Focus::Text {
         return false;
     }
+    let pixel_clipboard = app.session.active().is_some_and(|st| {
+        st.doc.selection.is_some() || app.ui.timeline.preview_context == Some(st.doc.id)
+    });
     // Resolve effective tool bindings before timeline bindings, consuming each matching
     // press so one gesture cannot also execute a timeline command. Resolve again after
     // each press because grouped-tool cycling depends on the current tool.
@@ -398,6 +401,9 @@ fn dispatch_timeline_shortcuts(app: &mut PhotoStoreApp, ctx: &egui::Context) -> 
         }
     }
     for (id, _, binding) in TIMELINE_SHORTCUTS {
+        if pixel_clipboard && matches!(*id, "timeline.editor.copy" | "timeline.editor.paste") {
+            continue;
+        }
         let default = binding.map(str::to_string);
         let keys = app.session.prefs().shortcuts_for(id, default.as_deref());
         for raw in keys {

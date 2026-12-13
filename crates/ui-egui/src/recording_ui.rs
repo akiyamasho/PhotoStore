@@ -98,40 +98,40 @@ pub(crate) fn cancel_purge(_app: &mut PhotoStoreApp, _fields: &Map<String, Value
 
 pub fn body(_app: &mut PhotoStoreApp, ui: &mut egui::Ui, fields: &mut Map<String, Value>) {
     if fields.get("__recording_settings").and_then(Value::as_bool) == Some(true) {
-        ui.label("Time-lapse settings are fixed when the canvas is created.");
+        ui.label(tl!("Time-lapse settings are fixed when the canvas is created."));
         ui.label(format!("Resolution: {}", fields.get("resolutionLabel").and_then(Value::as_str).unwrap_or("HD 1080p (1920 × 1080)")));
         ui.label(format!("Quality: {}", fields.get("qualityLabel").and_then(Value::as_str).unwrap_or("Good")));
         ui.label(format!("HEVC: {}", if fields.get("hevc").and_then(Value::as_bool).unwrap_or(false) { "On" } else { "Off" }));
         let frame_total = fields.get("frames").and_then(Value::as_u64).or_else(|| fields.get("frames").and_then(Value::as_array).map(|f| f.len() as u64)).unwrap_or(0);
-        ui.label(format!("Frames: {frame_total}"));
+        ui.label(crate::i18n::fmt(tl!("Frames: {count}"), &[("count", &frame_total.to_string())]));
         if let Some(error) = fields.get("error").and_then(Value::as_str).filter(|e| !e.is_empty()) { ui.colored_label(egui::Color32::RED, error); }
-        ui.weak("Recording storage is capped at 256 MiB.");
+        ui.weak(tl!("Recording storage is capped at 256 MiB."));
         let mut disabled = fields.get("disableRecording").and_then(Value::as_bool).unwrap_or(false);
-        if ui.checkbox(&mut disabled, "Disable Time-lapse").changed() { fields.insert("disableRecording".into(), json!(disabled)); }
+        if ui.checkbox(&mut disabled, tl!("Disable Time-lapse")).changed() { fields.insert("disableRecording".into(), json!(disabled)); }
         return;
     }
     if is_clear_history_dialog(fields) {
-        ui.label("This permanently deletes the recorded history for this document. The artwork and recording setting are unchanged.");
+        ui.label(tl!("This permanently deletes the recorded history for this document. The artwork and recording setting are unchanged."));
         return;
     }
     if fields.get("__recording_purge").and_then(Value::as_bool) == Some(true) {
-        ui.label("Turn off Time-lapse Recording?");
+        ui.label(tl!("Turn off Time-lapse Recording?"));
         ui.add_space(4.0);
-        ui.label("Purge deletes the existing time-lapse history. This cannot be undone.");
-        ui.weak("Choose Cancel to keep recording paused and preserve the history.");
+        ui.label(tl!("Purge deletes the existing time-lapse history. This cannot be undone."));
+        ui.weak(tl!("Choose Cancel to keep recording paused and preserve the history."));
         return;
     }
     let mut mode = fields.get("mode").and_then(Value::as_str).unwrap_or("full").to_string();
-    ui.label("Export the recorded canvas actions as a video.");
+    ui.label(tl!("Export the recorded canvas actions as a video."));
     ui.horizontal(|ui| {
-        ui.label("Length");
+        ui.label(tl!("Length"));
         ui.selectable_value(&mut mode, "full".to_string(), "Full Length");
         ui.selectable_value(&mut mode, "30seconds".to_string(), "30 Seconds");
     });
     fields.insert("mode".into(), Value::String(mode));
     let mut path = fields.get("path").and_then(Value::as_str).unwrap_or_default().to_owned();
     ui.horizontal(|ui| {
-        ui.label("Output");
+        ui.label(tl!("Output"));
         ui.add(egui::TextEdit::singleline(&mut path).desired_width(260.0));
     });
     fields.insert("path".into(), Value::String(path));
@@ -140,9 +140,9 @@ pub fn body(_app: &mut PhotoStoreApp, ui: &mut egui::Ui, fields: &mut Map<String
         fields.insert("overwrite".into(), json!(false));
         fields.insert("__overwriteScope".into(), json!(scope));
     }
-    ui.weak("Confirm replacement below, even if the save dialog asked to replace a file.");
+    ui.weak(tl!("Confirm replacement below, even if the save dialog asked to replace a file."));
     let mut overwrite = fields.get("overwrite").and_then(Value::as_bool).unwrap_or(false);
-    ui.checkbox(&mut overwrite, "Replace existing file at this destination");
+    ui.checkbox(&mut overwrite, tl!("Replace existing file at this destination"));
     fields.insert("overwrite".into(), json!(overwrite));
 }
 
@@ -305,10 +305,10 @@ pub fn windows(app: &mut PhotoStoreApp, ctx: &Context) {
                 state.playing = !state.playing;
                 state.last_tick = Instant::now();
             }
-            ui.label(format!("Frame {}/{}", state.frame.saturating_add(1), count));
+            ui.label(crate::i18n::fmt(tl!("Frame {current}/{total}"), &[("current", &state.frame.saturating_add(1).to_string()), ("total", &count.to_string())]));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(format!("{:.1}s / {:.1}s", state.frame as f32 / 30.0, count as f32 / 30.0));
-                if ui.button("Done").clicked() { done = true; }
+                if ui.button(tl!("Done")).clicked() { done = true; }
             });
         });
         if let Some(error) = &state.error {

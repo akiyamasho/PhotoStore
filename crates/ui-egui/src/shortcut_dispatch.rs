@@ -157,6 +157,9 @@ impl Focus {
     /// ones: select all, clipboard, undo) and the function keys.
     pub fn allows(self, sc: &KeyboardShortcut) -> bool {
         let k = sc.logical_key;
+        if k == Key::Tab && sc.modifiers.ctrl {
+            return true;
+        }
         let function = matches!(
             k,
             Key::F1

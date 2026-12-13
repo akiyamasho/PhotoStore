@@ -133,12 +133,12 @@ pub(crate) fn row(
                     let next_at = keys.partition_point(|k| k.frame <= frame);
                     let previous = previous_at.checked_sub(1).and_then(|i| keys.get(i)).map(|k| k.frame);
                     let next = keys.get(next_at).map(|k| k.frame);
-                    if ui.add_enabled(editable, egui::Button::new("‹")).on_hover_text("Previous opacity key").clicked() {
+                    if ui.add_enabled(editable, egui::Button::new("‹")).on_hover_text(tl!("Previous opacity key")).clicked() {
                         if let Some(f) = previous {
                             action = Some(("timeline.setFrame", json!({"frame": f})));
                         }
                     }
-                    if ui.add_enabled(editable, egui::Button::new("◆")).on_hover_text("Set opacity key").clicked() {
+                    if ui.add_enabled(editable, egui::Button::new("◆")).on_hover_text(tl!("Set opacity key")).clicked() {
                         let mut p = target_params(doc.id, layer.id);
                         p["frame"] = json!(frame);
                         p["value"] = json!(value);
@@ -153,14 +153,14 @@ pub(crate) fn row(
                         }
                         action = Some(("timeline.setOpacityKeyframe", p));
                     }
-                    if ui.add_enabled(editable, egui::Button::new("×")).on_hover_text("Delete opacity key").clicked()
+                    if ui.add_enabled(editable, egui::Button::new("×")).on_hover_text(tl!("Delete opacity key")).clicked()
                         && keys.binary_search_by_key(&frame, |k| k.frame).is_ok()
                     {
                         let mut p = target_params(doc.id, layer.id);
                         p["frame"] = json!(frame);
                         action = Some(("timeline.deleteOpacityKeyframe", p));
                     }
-                    if ui.add_enabled(editable, egui::Button::new("›")).on_hover_text("Next opacity key").clicked() {
+                    if ui.add_enabled(editable, egui::Button::new("›")).on_hover_text(tl!("Next opacity key")).clicked() {
                         if let Some(f) = next {
                             action = Some(("timeline.setFrame", json!({"frame": f})));
                         }
@@ -227,7 +227,7 @@ pub(crate) fn confirmation(app: &mut PhotoStoreApp, ctx: &egui::Context) -> Opti
         return None;
     }
     egui::Window::new("Disable opacity stopwatch?").collapsible(false).resizable(false).open(&mut open).show(ctx, |ui| {
-        ui.label("Delete all opacity keyframes and keep the current value?");
+        ui.label(tl!("Delete all opacity keyframes and keep the current value?"));
         if stale || !app.ui.timeline.opacity.error.is_empty() {
             ui.colored_label(egui::Color32::RED, if stale { "The document or layer changed; choose the layer again" } else { &app.ui.timeline.opacity.error });
         }
@@ -237,7 +237,7 @@ pub(crate) fn confirmation(app: &mut PhotoStoreApp, ctx: &egui::Context) -> Opti
                 p["enabled"] = json!(false);
                 action = Some(("timeline.setOpacityAnimation", p));
             }
-            let cancel = ui.button("Cancel");
+            let cancel = ui.button(tl!("Cancel"));
             if first_open {
                 cancel.request_focus();
             }

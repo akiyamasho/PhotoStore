@@ -123,26 +123,26 @@ fn number(fields: &Map<String, Value>, key: &str) -> i64 {
 
 pub fn body(ui: &mut egui::Ui, fields: &mut Map<String, Value>) {
     let mut path = fields.get("path").and_then(Value::as_str).unwrap_or_default().to_string();
-    ui.label("Output path");
+    ui.label(tl!("Output path"));
     ui.add(egui::TextEdit::singleline(&mut path).desired_width(280.0));
     fields.insert("path".into(), Value::String(path));
     let mut format = fields.get("format").and_then(Value::as_str).unwrap_or("mp4").to_string();
     ui.horizontal(|ui| {
-        ui.label("Format");
+        ui.label(tl!("Format"));
         let choices = [("mp4".to_string(), "MP4 (H.264)"), ("mov".to_string(), "MOV (ProRes + alpha)"), ("webm".to_string(), "WebM (alpha)"), ("gif".to_string(), "GIF"), ("png".to_string(), "Image sequence")];
         crate::widgets::dropdown(ui, "movie-format", &mut format, &choices, 220.0);
     });
     fields.insert("format".into(), Value::String(format));
     if fields.get("format").and_then(Value::as_str)==Some("mp4") {
         ui.horizontal(|ui| {
-            ui.label("MP4 background (no alpha)");
+            ui.label(tl!("MP4 background (no alpha)"));
             let mut background=fields.get("background").and_then(Value::as_str).unwrap_or("black").to_string();
             crate::widgets::dropdown(ui,"movie-background",&mut background,&[("black".into(),"Black"),("white".into(),"White")],100.0);
             fields.insert("background".into(),json!(background));
         });
     }
     let mut full = fields.get("fullTimeline").and_then(Value::as_bool).unwrap_or(false);
-    if ui.checkbox(&mut full, "Full timeline").changed() {
+    if ui.checkbox(&mut full, tl!("Full timeline")).changed() {
         let (start, end) = if full { (number(fields, "__fullStart"), number(fields, "__fullEnd")) } else { (number(fields, "__workStart"), number(fields, "__workEnd")) };
         fields.insert("start".into(), json!(start));
         fields.insert("end".into(), json!(end));
@@ -168,11 +168,11 @@ pub fn body(ui: &mut egui::Ui, fields: &mut Map<String, Value>) {
         let output_path = Path::new(&output);
         let stem = output_path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
         let dir = output_path.parent().unwrap_or_else(|| Path::new(""));
-        ui.label(format!("Sequence output: {}/{}_<frame>.png", dir.display(), stem));
-        ui.weak("The save dialog cannot confirm replacement of numbered frames. Confirm below if they may be replaced.");
+        ui.label(crate::i18n::fmt(tl!("Sequence output: {path}"), &[("path", &format!("{}/{}_<frame>.png", dir.display(), stem))]));
+        ui.weak(tl!("The save dialog cannot confirm replacement of numbered frames. Confirm below if they may be replaced."));
     } else {
-        ui.label(format!("Actual output: {output}"));
-        ui.weak("Confirm replacement below, even if the save dialog asked to replace a file.");
+        ui.label(crate::i18n::fmt(tl!("Actual output: {path}"), &[("path", &output)]));
+        ui.weak(tl!("Confirm replacement below, even if the save dialog asked to replace a file."));
     }
     let mut overwrite = fields.get("overwrite").and_then(Value::as_bool).unwrap_or(false);
     ui.checkbox(&mut overwrite, if format == "png" { "Replace existing numbered frames at this destination" } else { "Replace existing file at this destination" });

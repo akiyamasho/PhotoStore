@@ -60,6 +60,8 @@ The other built-in ICC profiles and the generated LUT looks are produced by code
 | Path | Title | Author | Source | License |
 |---|---|---|---|---|
 | `docs/design/2026-12-12/background-from-layer/design.png` | Background From Layer mockup | PhotoStore project with GPT Image | [Prompt and provenance](docs/design/2026-12-12/background-from-layer/prompt.md) | MIT OR Apache-2.0 |
+| `docs/design/2026-12-13/document-tabs-ja/design.png` | Document tabs and Japanese layer menu | PhotoStore project with GPT Image | [Prompt and provenance](docs/design/2026-12-13/document-tabs-ja/prompt.md) | MIT OR Apache-2.0 |
+| `docs/design/2026-12-13/video-frame-copy/design.png` | Video frame pixel clipboard workflow | PhotoStore project with GPT Image | [Prompt and provenance](docs/design/2026-12-13/video-frame-copy/prompt.md) | MIT OR Apache-2.0 |
 
 Artwork shown in the screenshots (all public domain, via Wikimedia Commons; details in
 [`docs/images/SOURCES.md`](docs/images/SOURCES.md)):

@@ -8,7 +8,7 @@ PhotoStore is a Rust-native image editor maintained as a personal fork of PhotoC
 
 ## Install
 
-[Download PhotoStore 0.21.11 for Apple Silicon](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.21.11) · [Release notes](docs/releases/0.21.11.md)
+[Download PhotoStore 0.21.12 for Apple Silicon](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.21.12) · [Release notes](docs/releases/0.21.12.md)
 
 Use **Help → Check for Updates…** to check stable releases with your existing GitHub CLI authentication. The macOS app and CLI use the persistent local PhotoStore signing certificate. See [in-app updates](docs/app-updates.md).
 

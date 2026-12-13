@@ -104,7 +104,7 @@ pub(crate) fn row(
         ui.group(|ui| {
             ui.horizontal(|ui| {
                 ui.label("□");
-                ui.label(RichText::new("Position").strong());
+                ui.label(RichText::new(tl!("Position")).strong());
                 let label = if enabled { "Stopwatch" } else { "Enable stopwatch" };
                 if ui
                     .add_enabled(editable, egui::Button::new(label))
@@ -176,12 +176,12 @@ pub(crate) fn row(
                 ui.horizontal(|ui| {
                     let previous = keys.partition_point(|k| k.frame < frame).checked_sub(1).and_then(|i| keys.get(i)).map(|k| k.frame);
                     let next = keys.get(keys.partition_point(|k| k.frame <= frame)).map(|k| k.frame);
-                    if ui.add_enabled(editable, egui::Button::new("‹")).on_hover_text("Previous position key").clicked() {
+                    if ui.add_enabled(editable, egui::Button::new("‹")).on_hover_text(tl!("Previous position key")).clicked() {
                         if let Some(f) = previous {
                             action = Some(("timeline.setFrame", json!({"frame": f})));
                         }
                     }
-                    if ui.add_enabled(editable, egui::Button::new("◆")).on_hover_text("Set position key").clicked() {
+                    if ui.add_enabled(editable, egui::Button::new("◆")).on_hover_text(tl!("Set position key")).clicked() {
                         let mut p = target_params(doc.id, layer.id);
                         p["frame"] = json!(frame);
                         p["x"] = json!(value.0);
@@ -197,14 +197,14 @@ pub(crate) fn row(
                         }
                         action = Some(("timeline.setPositionKeyframe", p));
                     }
-                    if ui.add_enabled(editable, egui::Button::new("×")).on_hover_text("Delete position key").clicked()
+                    if ui.add_enabled(editable, egui::Button::new("×")).on_hover_text(tl!("Delete position key")).clicked()
                         && keys.binary_search_by_key(&frame, |k| k.frame).is_ok()
                     {
                         let mut p = target_params(doc.id, layer.id);
                         p["frame"] = json!(frame);
                         action = Some(("timeline.deletePositionKeyframe", p));
                     }
-                    if ui.add_enabled(editable, egui::Button::new("›")).on_hover_text("Next position key").clicked() {
+                    if ui.add_enabled(editable, egui::Button::new("›")).on_hover_text(tl!("Next position key")).clicked() {
                         if let Some(f) = next {
                             action = Some(("timeline.setFrame", json!({"frame": f})));
                         }
@@ -281,7 +281,7 @@ pub(crate) fn confirmation(app: &mut PhotoStoreApp, ctx: &egui::Context) -> Opti
         return None;
     }
     egui::Window::new("Disable position stopwatch?").collapsible(false).resizable(false).open(&mut open).show(ctx, |ui| {
-        ui.label("Delete all position keyframes and keep the current value?");
+        ui.label(tl!("Delete all position keyframes and keep the current value?"));
         if stale || !app.ui.timeline.position.error.is_empty() {
             ui.colored_label(
                 egui::Color32::RED,
@@ -294,7 +294,7 @@ pub(crate) fn confirmation(app: &mut PhotoStoreApp, ctx: &egui::Context) -> Opti
                 p["enabled"] = json!(false);
                 action = Some(("timeline.setPositionAnimation", p));
             }
-            let cancel = ui.button("Cancel");
+            let cancel = ui.button(tl!("Cancel"));
             if first_open {
                 cancel.request_focus();
             }

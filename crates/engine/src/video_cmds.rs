@@ -737,6 +737,55 @@ fn check_live_movie_source(doc:&Document,video:&VideoData)->std::result::Result<
     Ok(())
 }
 
+fn place_video_frame(surface: Surface, placement: Homography, dx: i32, dy: i32) -> Surface {
+    let src = surface.content_bounds();
+    let surface = if placement == Homography::IDENTITY || src.is_empty() {
+        surface
+    } else if let Some((x, y)) = integer_translation(&placement) {
+        surface.translated(x, y, src)
+    } else {
+        warp_surface(&surface, src, &placement, Interp::Bicubic)
+    };
+    let (dx, dy) = (dx.clamp(-1_000_000, 1_000_000), dy.clamp(-1_000_000, 1_000_000));
+    if dx == 0 && dy == 0 { surface } else { surface.translated(dx, dy, surface.content_bounds()) }
+}
+
+/// Sample a single video layer from original media at the document playhead for pixel copy.
+pub(crate) fn original_video_layer_frame(doc: &Document, layer: &Layer) -> Result<Surface> {
+    let video = layer.video.as_ref().ok_or(EngineError::NoLayer(layer.id))?;
+    let frame = doc.timeline.as_ref().map_or(0, |timeline| timeline.current);
+    if doc.timeline.as_ref().and_then(|timeline| timeline.layer_ranges.iter().find(|range| range.layer == layer.id))
+        .is_some_and(|range| frame < range.start || frame >= range.end)
+    {
+        return Err(EngineError::Other("The playhead is outside the selected video clip".into()));
+    }
+    let placement = Homography(video.placement);
+    let surface = if video.movie_backing.is_some() {
+        check_live_movie_source(doc, video).map_err(EngineError::Other)?;
+        let photostore_doc::VideoSource::File { path } = &video.source else {
+            return Err(EngineError::Other("linked movie has no original file source".into()));
+        };
+        let seconds = source_time_for_layer(doc, layer, frame)?;
+        let format = PixelFormat { mode: photostore_color::ColorMode::Rgb, ..doc.pixel_format() };
+        let _blocking = crate::movie_cache::BlockingScope::enter();
+        let decoded = movie_source_frame_for_video(doc, video, path, seconds, format, None, &[])
+            .map_err(EngineError::Other)?
+            .ok_or_else(|| EngineError::Other("original frame is unavailable".into()))?;
+        let surface = movie_surface_for_document(doc, decoded.surface)?;
+        validate_linked_movie_frame(doc, video, &surface, decoded.reduced)?;
+        surface
+    } else {
+        let index = source_frame_for_layer(doc, layer, frame)?.min(video.frames.len().saturating_sub(1));
+        let surface = video.frames.get(index).ok_or_else(|| EngineError::Other("the video layer has no frames".into()))?;
+        if placement != Homography::IDENTITY {
+            crate::transform_cmds::validate_video_placement(&placement, surface.content_bounds())?;
+        }
+        surface.clone()
+    };
+    let (dx, dy) = crate::position_cmds::sample_layer_position(doc, layer, frame);
+    Ok(place_video_frame(surface, placement, dx, dy))
+}
+
 fn sync_layers(geometry: &Document, layers: &mut [Layer], cur: usize, timeline_fps: f64, ranges: &[photostore_doc::LayerTimelineRange], visible_linked_movies:&std::collections::HashSet<LayerId>, coalesce: bool, prefetch:bool) {
     for l in layers.iter_mut() {
         let transform = l.video.as_ref().map(|v| keyframe_transform(v, cur));
@@ -806,17 +855,8 @@ fn sync_layers(geometry: &Document, layers: &mut [Layer], cur: usize, timeline_f
                     crate::movie_cache::note_error(error.to_string());
                     return None;
                 }
-                let surface = if placement==Homography::IDENTITY { surface }
-                    else {
-                        let src = surface.content_bounds();
-                        if src.is_empty() { surface }
-                        else if let Some((dx,dy))=integer_translation(&placement) { surface.translated(dx,dy,src) }
-                        else { warp_surface(&surface, src, &placement, Interp::Bicubic) }
-                    };
-                let (dx, dy, _) = desired.map_or((0, 0, 1), |p| (p.0, p.1, 1));
-                let dx = dx.clamp(-1_000_000, 1_000_000);
-                let dy = dy.clamp(-1_000_000, 1_000_000);
-                Some(if dx == 0 && dy == 0 { surface } else { surface.translated(dx, dy, surface.content_bounds()) })
+                let (dx, dy) = desired.unwrap_or_default();
+                Some(place_video_frame(surface, placement, dx, dy))
             });
         if let Some(f) = frame
             && let LayerContent::Raster(s) = &mut l.content

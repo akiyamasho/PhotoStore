@@ -112,15 +112,23 @@ fn merged_surface(doc: &Document) -> Surface {
 
 fn copy(s: &mut Session, merged: bool) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
-    let original=crate::video_cmds::original_output_snapshot(&d.doc)?;
-    let source=original.as_ref().unwrap_or(&d.doc);
-    let canvas = source.bounds();
+    let doc = &d.doc;
     let clip = if merged {
-        lift(&merged_surface(source), source.selection.as_ref(), canvas)
+        let original = crate::video_cmds::original_output_snapshot(doc)?;
+        let source = original.as_ref().unwrap_or(doc);
+        lift(&merged_surface(source), source.selection.as_ref(), source.bounds())
     } else {
         let id = d.active_layer.ok_or(EngineError::Other("no active layer".into()))?;
-        let surf = source.layer(id).and_then(Layer::surface).ok_or(EngineError::Other("the active layer has no pixels".into()))?;
-        lift(surf, source.selection.as_ref(), canvas)
+        let layer = doc.layer(id).ok_or(EngineError::NoLayer(id))?;
+        if layer.video.is_some() {
+            let frame = crate::video_cmds::original_video_layer_frame(doc, layer)?;
+            lift(&frame, doc.selection.as_ref(), doc.bounds())
+        } else {
+            let original = crate::video_cmds::original_output_snapshot(doc)?;
+            let source = original.as_ref().unwrap_or(doc);
+            let surf = source.layer(id).and_then(Layer::surface).ok_or(EngineError::Other("the active layer has no pixels".into()))?;
+            lift(surf, source.selection.as_ref(), source.bounds())
+        }
     };
     if clip.bounds.is_empty() {
         return Err(EngineError::Other("Could not copy: the selected area is empty".into()));

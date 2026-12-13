@@ -63,20 +63,20 @@ pub fn context_bar(app: &mut PhotoStoreApp, ui: &egui::Ui, document: usize, canv
             egui::Frame::popup(ui.style()).show(ui, |ui| {
                 ui.set_max_width(width);
                 let mut controls = |ui: &mut egui::Ui| {
-                    ui.label(egui::RichText::new("Generative Fill").strong());
+                    ui.label(egui::RichText::new(tl!("Generative Fill")).strong());
                     let response = ui.add_sized([if narrow { (width - 16.0).max(1.0) } else { (width - 250.0).max(120.0) }, 30.0], egui::TextEdit::singleline(&mut bar.prompt).hint_text("Describe what to add or change…"));
                     if bar.focus_prompt { response.request_focus(); bar.focus_prompt = false; }
                     if response.changed() { bar.error = None; }
                     let ready = matches!(setup_status(ui, &app.session.prefs().generative_fill), Some(Ok(())));
                     let enabled = ready && !bar.prompt.trim().is_empty() && !app.session.has_jobs();
-                    submit = ui.add_enabled(enabled, egui::Button::new("Generate")).clicked();
-                    close = ui.button("Close").clicked();
+                    submit = ui.add_enabled(enabled, egui::Button::new(tl!("Generate"))).clicked();
+                    close = ui.button(tl!("Close")).clicked();
                 };
                 if narrow { ui.vertical(&mut controls); } else { ui.horizontal(&mut controls); }
                 if let Some(error) = &bar.error {
                     ui.colored_label(crate::theme::Tokens::get(ui.ctx()).danger, error);
                     ui.horizontal_wrapped(|ui| {
-                        if ui.button("Check setup").clicked() {
+                        if ui.button(tl!("Check setup")).clicked() {
                             ui.ctx().data_mut(|d| d.remove::<SetupProbe>(setup_id(&app.session.prefs().generative_fill)));
                         }
                         if ui.link("Open Settings").clicked() { open_settings = true; }
@@ -85,7 +85,7 @@ pub fn context_bar(app: &mut PhotoStoreApp, ui: &egui::Ui, document: usize, canv
                     if let Err(reason) = status {
                         ui.horizontal_wrapped(|ui| {
                             ui.small(reason);
-                            if ui.button("Check setup").clicked() {
+                            if ui.button(tl!("Check setup")).clicked() {
                                 ui.ctx().data_mut(|d| d.remove::<SetupProbe>(setup_id(&app.session.prefs().generative_fill)));
                             }
                             if ui.link("Open Settings").clicked() { open_settings = true; }
@@ -94,7 +94,7 @@ pub fn context_bar(app: &mut PhotoStoreApp, ui: &egui::Ui, document: usize, canv
                 } else {
                     ui.horizontal_wrapped(|ui| {
                         ui.small("Checking provider setup…");
-                        if ui.button("Check setup").clicked() {
+                        if ui.button(tl!("Check setup")).clicked() {
                             ui.ctx().data_mut(|d| d.remove::<SetupProbe>(setup_id(&app.session.prefs().generative_fill)));
                         }
                         if ui.link("Open Settings").clicked() { open_settings = true; }
@@ -255,7 +255,7 @@ pub fn confirm(app: &mut PhotoStoreApp, fields: &Map<String, Value>) -> Result<V
 pub fn settings_body(ui: &mut egui::Ui, obj: &mut Map<String, Value>) {
     let mut provider = obj.get("provider").and_then(Value::as_str).unwrap_or("codex").to_owned();
     ui.horizontal(|ui| {
-        ui.label("Provider");
+        ui.label(tl!("Provider"));
         egui::ComboBox::from_id_salt("generative-fill-provider").selected_text(if provider == "custom" { "Custom adapter" } else { "Local Codex" }).show_ui(
             ui,
             |ui| {
@@ -266,12 +266,12 @@ pub fn settings_body(ui: &mut egui::Ui, obj: &mut Map<String, Value>) {
     });
     obj.insert("provider".into(), json!(provider));
     ui.add_space(6.0);
-    ui.label("Executable");
+    ui.label(tl!("Executable"));
     let mut executable = obj.get("executable").and_then(Value::as_str).unwrap_or("codex").to_owned();
     ui.add(egui::TextEdit::singleline(&mut executable).desired_width(ui.available_width()));
     obj.insert("executable".into(), json!(executable));
     if provider == "custom" {
-        ui.label("Adapter arguments (JSON array)");
+        ui.label(tl!("Adapter arguments (JSON array)"));
         let mut args = match obj.get("args") {
             Some(Value::String(s)) => s.clone(),
             Some(v) => serde_json::to_string_pretty(v).unwrap_or_else(|_| "[]".into()),
@@ -290,19 +290,19 @@ pub fn settings_body(ui: &mut egui::Ui, obj: &mut Map<String, Value>) {
     }
     ui.add_space(8.0);
     ui.horizontal(|ui| {
-        ui.label("Timeout (seconds)");
+        ui.label(tl!("Timeout (seconds)"));
         let mut timeout = obj.get("timeoutSeconds").and_then(Value::as_u64).unwrap_or(600) as i64;
         ui.add(egui::DragValue::new(&mut timeout).range(1..=3600).suffix(" s"));
         obj.insert("timeoutSeconds".into(), json!(timeout.clamp(1, 3600)));
     });
     let mut seamless = obj.get("seamless").and_then(Value::as_bool).unwrap_or(true);
-    ui.checkbox(&mut seamless, "Match surrounding colors and lighting");
+    ui.checkbox(&mut seamless, tl!("Match surrounding colors and lighting"));
     obj.insert("seamless".into(), json!(seamless));
     ui.add_space(8.0);
     ui.small("The full image, selection mask, crop, and prompt are shared with your provider only when you generate. Results use an undoable layer.");
     if let Ok(p) = serde_json::from_value::<GenerativeFillPrefs>(json!(obj)) {
         // Only an explicit local Check setup action starts the configured executable here.
-        if ui.button("Check setup").clicked() {
+        if ui.button(tl!("Check setup")).clicked() {
             ui.ctx().data_mut(|d| d.remove::<SetupProbe>(setup_id(&p)));
             let _ = setup_status(ui, &p);
         }

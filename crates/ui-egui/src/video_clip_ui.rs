@@ -405,7 +405,7 @@ fn draw_key_value_graph(
             egui::FontId::proportional(11.0),
             Tokens::get(ui.ctx()).text_dim,
         );
-        ui.label(RichText::new("Alt-drag value · drag horizontally to retime").small().color(Tokens::get(ui.ctx()).text_dim));
+        ui.label(RichText::new(tl!("Alt-drag value · drag horizontally to retime")).small().color(Tokens::get(ui.ctx()).text_dim));
         egui::ComboBox::from_id_salt(channel_id)
             .selected_text(channels.iter().find(|(_, id)| *id == channel.as_str()).map_or("Value", |(label, _)| *label))
             .show_ui(ui, |ui| {
@@ -679,7 +679,7 @@ fn still_resize_controls(
         hovered |= response.hovered();
         let response = if editable {
             response.on_hover_cursor(egui::CursorIcon::ResizeHorizontal)
-                .on_hover_text(format!("Resize clip edge · {} frames", end.saturating_sub(start)))
+                .on_hover_text(crate::i18n::fmt(tl!("Resize clip edge · {frames} frames"), &[("frames", &end.saturating_sub(start).to_string())]))
         } else {
             response
         };
@@ -710,7 +710,7 @@ fn show_growth(ctx: &egui::Context, doc: DocId, end: usize, duration: usize) {
             .fixed_pos(pointer + vec2(12.0, 12.0))
             .show(ctx, |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
-                    ui.label(format!("Extend timeline to {end} frames"));
+                    ui.label(crate::i18n::fmt(tl!("Extend timeline to {frames} frames"), &[("frames", &end.to_string())]));
                 });
             });
     }
@@ -725,7 +725,7 @@ fn show_trim_tooltip(ctx: &egui::Context, doc: DocId, layer: LayerId, pointer: e
         .fixed_pos(pointer + vec2(12.0, 12.0))
         .show(ctx, |ui| {
             egui::Frame::popup(ui.style()).show(ui, |ui| {
-                ui.label(format!("Duration: {frames} frames · {seconds:.2} s"));
+                ui.label(crate::i18n::fmt(tl!("Duration: {frames} frames · {seconds} s"), &[("frames", &frames.to_string()), ("seconds", &format!("{seconds:.2}"))]));
             });
         });
 }
@@ -999,8 +999,8 @@ fn speed_curve_editor(
     }
     ui.group(|ui| {
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Speed curve").strong());
-            if ui.add_enabled(editable && points.len() < 256, egui::Button::new("Add point")).clicked() {
+            ui.label(RichText::new(tl!("Speed curve")).strong());
+            if ui.add_enabled(editable && points.len() < 256, egui::Button::new(tl!("Add point"))).clicked() {
                 if points.is_empty() {
                     points = vec![
                         photostore_doc::SpeedCurvePoint { frame: 0, speed: base_speed },
@@ -1117,7 +1117,7 @@ fn speed_curve_editor(
             });
         }
         if !editable {
-            ui.label(RichText::new("Layer is locked").small().color(Tokens::get(ui.ctx()).text_dim));
+            ui.label(RichText::new(tl!("Layer is locked")).small().color(Tokens::get(ui.ctx()).text_dim));
         }
     });
     next
@@ -1205,7 +1205,7 @@ fn draw_clip(
     let fill = if selected { t.accent } else { t.accent.gamma_multiply(0.72) };
     ui.painter_at(lane).rect_filled(rect.intersect(lane), 3.0, fill);
     response.context_menu(|ui| {
-        if ui.button("Extend to timeline end").clicked() {
+        if ui.button(tl!("Extend to timeline end")).clicked() {
             let layers = delete_targets(app, doc, layer, timeline);
             report_timeline_result(app, |app| {
                 app.with_document(doc, |app| app.run("timeline.editor.extendToTimelineEnd", json!({"document":doc.0,"layers":layers})))
@@ -1311,7 +1311,7 @@ fn draw_clip(
         let handle_response = ui.interact(handle, Id::new(("video-handle", doc.0, layer.0, kind as u8)), if editable { Sense::drag() } else { Sense::hover() });
         hovered_handle |= handle_response.hovered();
         let handle_response = handle_response.on_hover_cursor(egui::CursorIcon::ResizeHorizontal)
-            .on_hover_text(format!("Resize clip edge · {} frames", end.saturating_sub(start)));
+            .on_hover_text(crate::i18n::fmt(tl!("Resize clip edge · {frames} frames"), &[("frames", &end.saturating_sub(start).to_string())]));
         if editable && handle_response.drag_started() {
             if let Some(point) = press_origin.or_else(|| handle_response.interact_pointer_pos()) {
                 ctx.data_mut(|data| data.insert_temp(key, capture(kind, point.x)));
@@ -1529,7 +1529,7 @@ fn paint_clip_thumbnails(
 
 fn properties(app: &mut PhotoStoreApp, ui: &mut Ui, timeline: &Timeline, doc: DocId, layer: LayerId, name: &str, clip: ClipSnapshot, t: &Tokens) {
     ui.separator();
-    ui.label(RichText::new(format!("Video Clip · {name}")).strong().color(t.text));
+    ui.label(RichText::new(crate::i18n::fmt(tl!("Video Clip · {name}"), &[("name", name)])).strong().color(t.text));
     ui.horizontal_wrapped(|ui| {
         if let Some(value) = number_field(ui, Id::new(("video-field", doc.0, layer.0, "start")), "start", clip.start as f64, 0.0..=1_000_000.0) {
             report_timeline_result(app, |app| {
@@ -1794,23 +1794,23 @@ fn draw_property_lane(
                 PropertyLane::Position => {
                     let current = layer.position_animation.as_ref().map_or_else(|| if layer.video.is_some() { photostore_engine::sample_layer_position(document,layer,timeline.current) } else { photostore_doc::comps::layer_position(layer).unwrap_or((0,0)) }, |a| if a.enabled {a.sampled_value(timeline.current)} else {a.applied_value});
                     let (mut x,mut y)=match pending.map(|d|d.value){Some(PropertyDraftValue::Position(x,y))=>(x,y),_=>(current.0,current.1)};
-                    ui.label("Position"); ui.add(egui::DragValue::new(&mut x).prefix("X ")); ui.add(egui::DragValue::new(&mut y).prefix("Y "));
+                    ui.label(tl!("Position")); ui.add(egui::DragValue::new(&mut x).prefix("X ")); ui.add(egui::DragValue::new(&mut y).prefix("Y "));
                     ui.ctx().data_mut(|data|data.insert_temp(draft_id,PropertyDraft{frame:timeline.current,history,signature,value:PropertyDraftValue::Position(x,y)}));
-                    if ui.button("Apply").clicked() { let cmd=if enabled {"timeline.setPositionKeyframe"} else {"timeline.setPosition"}; let params=if enabled {json!({"document":document.id.0,"layer":layer.id.0,"frame":timeline.current,"x":x,"y":y})} else {json!({"document":document.id.0,"layer":layer.id.0,"x":x,"y":y})}; let _=app.run(cmd,params); ui.ctx().data_mut(|data|data.remove::<PropertyDraft>(draft_id)); ui.close(); }
+                    if ui.button(tl!("Apply")).clicked() { let cmd=if enabled {"timeline.setPositionKeyframe"} else {"timeline.setPosition"}; let params=if enabled {json!({"document":document.id.0,"layer":layer.id.0,"frame":timeline.current,"x":x,"y":y})} else {json!({"document":document.id.0,"layer":layer.id.0,"x":x,"y":y})}; let _=app.run(cmd,params); ui.ctx().data_mut(|data|data.remove::<PropertyDraft>(draft_id)); ui.close(); }
                 }
                 PropertyLane::Opacity => {
                     let current=layer.opacity_animation.as_ref().map_or(layer.opacity,|a|a.sampled_value(timeline.current));
                     let mut value=match pending.map(|d|d.value){Some(PropertyDraftValue::Opacity(value))=>value,_=>current};
-                    ui.label("Opacity"); ui.add(egui::Slider::new(&mut value,0.0..=1.0).show_value(true));
+                    ui.label(tl!("Opacity")); ui.add(egui::Slider::new(&mut value,0.0..=1.0).show_value(true));
                     ui.ctx().data_mut(|data|data.insert_temp(draft_id,PropertyDraft{frame:timeline.current,history,signature,value:PropertyDraftValue::Opacity(value)}));
-                    if ui.button("Apply").clicked() { let _=app.run("layer.setProps",json!({"document":document.id.0,"layer":layer.id.0,"opacity":value})); ui.ctx().data_mut(|data|data.remove::<PropertyDraft>(draft_id)); ui.close(); }
+                    if ui.button(tl!("Apply")).clicked() { let _=app.run("layer.setProps",json!({"document":document.id.0,"layer":layer.id.0,"opacity":value})); ui.ctx().data_mut(|data|data.remove::<PropertyDraft>(draft_id)); ui.close(); }
                 }
                 PropertyLane::Transform => {
                     let current=layer.transform_animation.as_ref().map_or(photostore_doc::TransformValue::default(),|a|if a.enabled {a.sampled_value(timeline.current)} else {a.applied_value});
                     let mut value=match pending.map(|d|d.value){Some(PropertyDraftValue::Transform(value))=>value,_=>current};
-                    ui.label("Transform"); ui.add(egui::DragValue::new(&mut value.scale_x).range(0.001..=1000.0).prefix("Scale X ")); ui.add(egui::DragValue::new(&mut value.scale_y).range(0.001..=1000.0).prefix("Scale Y ")); ui.add(egui::DragValue::new(&mut value.rotation).range(-360000.0..=360000.0).prefix("Rotation° "));
+                    ui.label(tl!("Transform")); ui.add(egui::DragValue::new(&mut value.scale_x).range(0.001..=1000.0).prefix("Scale X ")); ui.add(egui::DragValue::new(&mut value.scale_y).range(0.001..=1000.0).prefix("Scale Y ")); ui.add(egui::DragValue::new(&mut value.rotation).range(-360000.0..=360000.0).prefix("Rotation° "));
                     ui.ctx().data_mut(|data|data.insert_temp(draft_id,PropertyDraft{frame:timeline.current,history,signature,value:PropertyDraftValue::Transform(value)}));
-                    if ui.button("Apply").clicked() { let cmd=if enabled {"timeline.setTransformKeyframe"} else {"timeline.setTransform"}; let params=if enabled {json!({"document":document.id.0,"layer":layer.id.0,"frame":timeline.current,"scaleX":value.scale_x,"scaleY":value.scale_y,"rotation":value.rotation})} else {json!({"document":document.id.0,"layer":layer.id.0,"scaleX":value.scale_x,"scaleY":value.scale_y,"rotation":value.rotation})}; let _=app.run(cmd,params); ui.ctx().data_mut(|data|data.remove::<PropertyDraft>(draft_id)); ui.close(); }
+                    if ui.button(tl!("Apply")).clicked() { let cmd=if enabled {"timeline.setTransformKeyframe"} else {"timeline.setTransform"}; let params=if enabled {json!({"document":document.id.0,"layer":layer.id.0,"frame":timeline.current,"scaleX":value.scale_x,"scaleY":value.scale_y,"rotation":value.rotation})} else {json!({"document":document.id.0,"layer":layer.id.0,"scaleX":value.scale_x,"scaleY":value.scale_y,"rotation":value.rotation})}; let _=app.run(cmd,params); ui.ctx().data_mut(|data|data.remove::<PropertyDraft>(draft_id)); ui.close(); }
                 }
             }
             let frames: Vec<_> = match property {
@@ -1818,8 +1818,8 @@ fn draw_property_lane(
                 PropertyLane::Opacity => layer.opacity_animation.as_ref().map_or_else(Vec::new,|a|a.keys.iter().map(|k|k.frame).collect()),
                 PropertyLane::Transform => layer.transform_animation.as_ref().map_or_else(Vec::new,|a|a.keys.iter().map(|k|k.frame).collect()),
             };
-            if let Some(previous)=frames.iter().filter(|f| **f<timeline.current).max() { if ui.button("Previous key").clicked(){let _=app.run("timeline.setFrame",json!({"frame":previous}));ui.close();} }
-            if let Some(next)=frames.iter().filter(|f| **f>timeline.current).min() { if ui.button("Next key").clicked(){let _=app.run("timeline.setFrame",json!({"frame":next}));ui.close();} }
+            if let Some(previous)=frames.iter().filter(|f| **f<timeline.current).max() { if ui.button(tl!("Previous key")).clicked(){let _=app.run("timeline.setFrame",json!({"frame":previous}));ui.close();} }
+            if let Some(next)=frames.iter().filter(|f| **f>timeline.current).min() { if ui.button(tl!("Next key")).clicked(){let _=app.run("timeline.setFrame",json!({"frame":next}));ui.close();} }
         });
         let (lane, _) = ui.allocate_exact_size(vec2(lane_width, LANE_HEIGHT), Sense::hover());
         let lane_painter = ui.painter_at(lane);
@@ -1833,7 +1833,7 @@ fn draw_property_lane(
                 let response = ui.interact(marker, Id::new(("timeline-property-key", document.id.0, layer.id.0, label, frame)), Sense::click());
                 if response.clicked() { run_timeline_command(app, "timeline.setFrame", json!({"frame":frame})); }
                 response.context_menu(|ui| {
-                    if ui.button("Delete key").clicked() {
+                    if ui.button(tl!("Delete key")).clicked() {
                         let command = match property { PropertyLane::Position => "timeline.deletePositionKeyframe", PropertyLane::Opacity => "timeline.deleteOpacityKeyframe", PropertyLane::Transform => "timeline.deleteTransformKeyframe" };
                         run_timeline_command(app, command, json!({"document":document.id.0,"layer":layer.id.0,"frame":frame}));
                         ui.close();
@@ -1871,11 +1871,11 @@ fn draw_property_lane(
     if matches!(property, PropertyLane::Transform) && ui.ctx().data(|data| data.get_temp::<bool>(confirm_id)).unwrap_or(false) {
         ui.horizontal(|ui| {
             ui.allocate_space(vec2(NAME_WIDTH, LANE_HEIGHT));
-            if ui.button("Disable Transform animation and remove keys").clicked() {
+            if ui.button(tl!("Disable Transform animation and remove keys")).clicked() {
                 run_timeline_command(app, "timeline.setTransformAnimation", json!({"document":document.id.0,"layer":layer.id.0,"enabled":false}));
                 ui.ctx().data_mut(|data| data.remove::<bool>(confirm_id));
             }
-            if ui.button("Cancel").clicked() {
+            if ui.button(tl!("Cancel")).clicked() {
                 ui.ctx().data_mut(|data| data.remove::<bool>(confirm_id));
             }
             let (lane, _) = ui.allocate_exact_size(vec2(lane_width, LANE_HEIGHT), Sense::hover());
@@ -2004,7 +2004,7 @@ pub fn show(app: &mut PhotoStoreApp, ui: &mut Ui, timeline: &Timeline, lane_widt
                     crate::audio_ui::clear_selection(ui.ctx(), doc);
                 }
                 response.context_menu(|ui| {
-                    if ui.button("Extend to timeline end").clicked() {
+                    if ui.button(tl!("Extend to timeline end")).clicked() {
                         let targets = delete_targets(app, doc, layer, timeline);
                         report_timeline_result(app, |app| {
                             app.with_document(doc, |app| app.run("timeline.editor.extendToTimelineEnd", json!({"document":doc.0,"layers":targets})))
@@ -2114,7 +2114,7 @@ pub fn show(app: &mut PhotoStoreApp, ui: &mut Ui, timeline: &Timeline, lane_widt
     if !crate::audio_ui::has_selection(ui.ctx(), doc)
         && let Some((layer, name, clip)) = rows.iter().find(|(layer, _, _)| Some(*layer) == selected)
     {
-        egui::CollapsingHeader::new(RichText::new(format!("Clip details · {name}")).color(tokens.text_dim)).default_open(false).show(ui, |ui| {
+        egui::CollapsingHeader::new(RichText::new(crate::i18n::fmt(tl!("Clip details · {name}"), &[("name", &name)])).color(tokens.text_dim)).default_open(false).show(ui, |ui| {
             properties(app, ui, timeline, doc, *layer, name, *clip, &tokens);
         });
     }
@@ -2218,7 +2218,7 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                     // the video work this indicator is waiting for. Transport already schedules
                     // bounded retries; a quiet clock needs no independent animation loop.
                     crate::icons::paint(ui, status_rect, "clock", 14.0, tokens.text_dim);
-                    status_response.on_hover_text("Preparing preview · the last complete frame remains visible");
+                    status_response.on_hover_text(tl!("Preparing preview · the last complete frame remains visible"));
                 }
                 if !very_narrow_toolbar && crate::icons::button(ui, "chevrons-left", 20.0, false, "Previous frame (←)").clicked() {
                     action = Some(("timeline.previousFrame", json!({"document":doc.0})));
@@ -2320,25 +2320,25 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                             ui.close();
                         }
                         ui.separator();
-                        if ui.checkbox(&mut app.ui.timeline.ripple_move, "Ripple following clips on move").changed() {
+                        if ui.checkbox(&mut app.ui.timeline.ripple_move, tl!("Ripple following clips on move")).changed() {
                             ui.close();
                         }
                         ui.separator();
-                        if ui.add_enabled(selected_layers.len() > 1, egui::Button::new("Group selected layers")).clicked() {
+                        if ui.add_enabled(selected_layers.len() > 1, egui::Button::new(tl!("Group selected layers"))).clicked() {
                             if let Err(error) = app.run("layer.groupLayers", json!({"document":doc.0})) {
                                 app.ui.status = error;
                                 app.ui.status_error = true;
                             }
                             ui.close();
                         }
-                        if ui.add_enabled(!selected_layers.is_empty(), egui::Button::new("Ungroup selected layers")).clicked() {
+                        if ui.add_enabled(!selected_layers.is_empty(), egui::Button::new(tl!("Ungroup selected layers"))).clicked() {
                             if let Err(error) = app.run("layer.ungroupLayers", json!({"document":doc.0})) {
                                 app.ui.status = error;
                                 app.ui.status_error = true;
                             }
                             ui.close();
                         }
-                        if ui.add_enabled(!selected_layers.is_empty(), egui::Button::new("Convert to Smart Object")).clicked() {
+                        if ui.add_enabled(!selected_layers.is_empty(), egui::Button::new(tl!("Convert to Smart Object"))).clicked() {
                             if let Err(error) = app.run("layer.smartObjects.convertToSmartObject", json!({"document":doc.0})) {
                                 app.ui.status = error;
                                 app.ui.status_error = true;
@@ -2348,7 +2348,7 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                         let selected_smart = selected_layers
                             .iter()
                             .any(|id| document.layer(*id).is_some_and(|layer| matches!(layer.content, photostore_doc::LayerContent::Smart(_))));
-                        if ui.add_enabled(selected_smart, egui::Button::new("Edit Smart Object contents")).clicked() {
+                        if ui.add_enabled(selected_smart, egui::Button::new(tl!("Edit Smart Object contents"))).clicked() {
                             if let Some(layer) = active_layer {
                                 if let Err(error) = app.run("layer.smartObjects.editContents", json!({"document":doc.0,"layer":layer.0})) {
                                     app.ui.status = error;
@@ -2357,7 +2357,7 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                             }
                             ui.close();
                         }
-                        if ui.add_enabled(selected_smart, egui::Button::new("Convert Smart Object to layers")).clicked() {
+                        if ui.add_enabled(selected_smart, egui::Button::new(tl!("Convert Smart Object to layers"))).clicked() {
                             if let Err(error) = app.run("layer.smartObjects.convertToLayers", json!({"document":doc.0})) {
                                 app.ui.status = error;
                                 app.ui.status_error = true;
@@ -2367,7 +2367,7 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                         if ui
                             .add_enabled(
                                 selected_layers.len() == 1 && selected_layers.iter().any(|id| document.layer(*id).is_some_and(|layer| layer.video.is_some())),
-                                egui::Button::new("Extract / Restore audio"),
+                                egui::Button::new(tl!("Extract / Restore audio")),
                             )
                             .clicked()
                         {
@@ -2380,12 +2380,12 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                             ui.close();
                         }
                         ui.separator();
-                        if ui.button("Add audio track").clicked() {
+                        if ui.button(tl!("Add audio track")).clicked() {
                             action = Some(("timeline.addAudioTrack", json!({"document":doc.0})));
                             ui.close();
                         }
                         if let Some(track) = timeline.audio_tracks.iter().find(|track| track.owner_layer.is_none() && track.clips.iter().all(|clip| clip.linked_video.is_none()))
-                            && ui.button("Import audio…").clicked()
+                            && ui.button(tl!("Import audio…")).clicked()
                         {
                             let _ = crate::audio_ui::invoke(app, ui.ctx(), "timeline.addAudioClip", &json!({"document":doc.0,"track":track.id}));
                             ui.close();
@@ -2401,11 +2401,11 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                         if ui.add(egui::DragValue::new(&mut fps).speed(0.1).range(1.0..=1000.0).suffix(" fps")).changed() {
                             action = Some(("timeline.setProps", json!({"document":doc.0,"fps":fps})));
                         }
-                        if ui.button("Keyboard shortcuts…").clicked() {
+                        if ui.button(tl!("Keyboard shortcuts…")).clicked() {
                             let _ = crate::menus::invoke(app, ui.ctx(), "edit.keyboardShortcuts", json!({}));
                             ui.close();
                         }
-                        if ui.button("Timeline shortcut reference…").clicked() {
+                        if ui.button(tl!("Timeline shortcut reference…")).clicked() {
                             ui.ctx().data_mut(|data| data.insert_persisted(Id::new("timeline-shortcut-help-open"), true));
                             ui.close();
                         }
@@ -2413,7 +2413,7 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
             });
 
             ui.horizontal_wrapped(|ui| {
-                if ui.small_button("−").on_hover_text("Zoom out  ⌘−").clicked() {
+                if ui.small_button("−").on_hover_text(tl!("Zoom out  ⌘−")).clicked() {
                     zoom = (zoom / 1.25).max(VIDEO_TIMELINE_MIN_ZOOM);
                 }
                 let mut scale = zoom.log2();
@@ -2422,11 +2422,11 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
 ⇧ + wheel scrolls horizontally").changed() {
                     zoom = scale.exp2();
                 }
-                if ui.small_button("+").on_hover_text("Zoom in  ⌘+ / ⌘=").clicked() {
+                if ui.small_button("+").on_hover_text(tl!("Zoom in  ⌘+ / ⌘=")).clicked() {
                     zoom = (zoom * 1.25).min(VIDEO_TIMELINE_MAX_ZOOM);
                 }
                 ui.label(RichText::new(format!("{:.0}%", zoom * 100.0)).small().color(tokens.text_dim));
-                if ui.button("Fit").on_hover_text("Show the entire timeline  ⇧Z").clicked() {
+                if ui.button(tl!("Fit")).on_hover_text(tl!("Show the entire timeline  ⇧Z")).clicked() {
                     zoom = 1.0;
                     scroll_x = 0.0;
                 }
@@ -2440,7 +2440,7 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                 ) {
                     action = Some(("timeline.setProps", json!({"document":doc.0,"duration":value.round().clamp(1.0,MAX_TIMELINE_FRAMES as f64) as u64})));
                 }
-                if ui.button("Fit timeline to content").clicked() {
+                if ui.button(tl!("Fit timeline to content")).clicked() {
                     action = Some(("timeline.editor.fitDuration", json!({"document":doc.0})));
                 }
             });
@@ -2464,7 +2464,7 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                 ui.painter_at(g).rect_filled(g, 0.0, tokens.card);
                 let resize=ui.interact(Rect::from_min_max(pos2(g.right()-6.0,g.top()),g.right_bottom()),Id::new(("timeline-gutter-resize",doc.0)),Sense::drag());
                 if resize.dragged() {app.ui.timeline.gutter_width=(gutter+ui.input(|i|i.pointer.delta().x)).clamp(100.0,320.0);}
-                resize.on_hover_cursor(egui::CursorIcon::ResizeHorizontal).on_hover_text("Drag to resize track controls");
+                resize.on_hover_cursor(egui::CursorIcon::ResizeHorizontal).on_hover_text(tl!("Drag to resize track controls"));
                 let ruler_output = egui::ScrollArea::horizontal()
                     .scroll_source(egui::scroll_area::ScrollSource::NONE)
                     .id_salt(("timeline-ruler", doc.0))
@@ -2914,7 +2914,7 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                                             }
                                         }
                                         response.context_menu(|ui| {
-                                            if ui.button("Extend to timeline end").clicked() {
+                                            if ui.button(tl!("Extend to timeline end")).clicked() {
                                                 let targets = delete_targets(app, doc, layer_id, timeline);
                                                 report_timeline_result(app, |app| {
                                                     app.with_document(doc, |app| {
@@ -2925,12 +2925,12 @@ pub fn workspace(app: &mut PhotoStoreApp, parent: &mut Ui, timeline: &Timeline) 
                                             }
                                             ui.separator();
                                             if matches!(layer.content, photostore_doc::LayerContent::Smart(_)) {
-                                                if ui.button("Edit Contents").clicked() {
+                                                if ui.button(tl!("Edit Contents")).clicked() {
                                                     let _ =
                                                         app.with_document(doc, |app| app.run("layer.smartObjects.editContents", json!({"layer":layer_id.0})));
                                                     ui.close();
                                                 }
-                                            } else if ui.button("Convert to Smart Object").clicked() {
+                                            } else if ui.button(tl!("Convert to Smart Object")).clicked() {
                                                 let _ = app
                                                     .with_document(doc, |app| app.run("layer.smartObjects.convertToSmartObject", json!({"layer":layer_id.0})));
                                                 ui.close();
@@ -3071,7 +3071,7 @@ fn draw_keyframe_pane(
     let duration = timeline.duration.max(1);
     let tokens = Tokens::get(ui.ctx());
     ui.separator();
-    ui.label(RichText::new(format!("Keyframes · {}", layer.name)).strong().color(tokens.text));
+    ui.label(RichText::new(crate::i18n::fmt(tl!("Keyframes · {name}"), &[("name", &layer.name)])).strong().color(tokens.text));
     let mut rows: Vec<(&'static str, Vec<(usize, f32)>, egui::Color32)> = Vec::new();
     if let Some(animation) = layer.position_animation.as_ref().filter(|a| a.enabled) {
         rows.push(("position", animation.keys.iter().map(|k| (k.frame, k.x as f32)).collect(), egui::Color32::from_rgb(240, 190, 70)));
@@ -3187,7 +3187,7 @@ fn draw_keyframe_pane(
                                     ui.close();
                                 }
                             }
-                            if ui.button("Delete key").clicked() {
+                            if ui.button(tl!("Delete key")).clicked() {
                                 run_timeline_command(app, "timeline.editor.key.delete", json!({"document":doc.0,"keys":refs}));
                                 ui.close();
                             }
@@ -3335,12 +3335,12 @@ pub fn inspector(app: &mut PhotoStoreApp, ui: &mut Ui, document: &photostore_doc
                 action = Some(("timeline.setOpacityKeyframe", json!({"document":document.id.0,"layer":layer.id.0,"frame":frame,"value":opacity})));
             }
         }
-        if ui.small_button("‹").on_hover_text("Previous opacity key").clicked()
+        if ui.small_button("‹").on_hover_text(tl!("Previous opacity key")).clicked()
             && let Some(key) = layer.opacity_animation.as_ref().and_then(|a| a.keys.iter().filter(|k| k.frame < frame).max_by_key(|k| k.frame))
         {
             action = Some(("timeline.setFrame", json!({"document":document.id.0,"frame":key.frame})));
         }
-        if ui.small_button("›").on_hover_text("Next opacity key").clicked()
+        if ui.small_button("›").on_hover_text(tl!("Next opacity key")).clicked()
             && let Some(key) = layer.opacity_animation.as_ref().and_then(|a| a.keys.iter().filter(|k| k.frame > frame).min_by_key(|k| k.frame))
         {
             action = Some(("timeline.setFrame", json!({"document":document.id.0,"frame":key.frame})));
@@ -3404,12 +3404,12 @@ pub fn inspector(app: &mut PhotoStoreApp, ui: &mut Ui, document: &photostore_doc
                 },
             ));
         }
-        if ui.small_button("‹").on_hover_text("Previous position key").clicked()
+        if ui.small_button("‹").on_hover_text(tl!("Previous position key")).clicked()
             && let Some(key) = layer.position_animation.as_ref().and_then(|a| a.keys.iter().filter(|k| k.frame < frame).max_by_key(|k| k.frame))
         {
             action = Some(("timeline.setFrame", json!({"document":document.id.0,"frame":key.frame})));
         }
-        if ui.small_button("›").on_hover_text("Next position key").clicked()
+        if ui.small_button("›").on_hover_text(tl!("Next position key")).clicked()
             && let Some(key) = layer.position_animation.as_ref().and_then(|a| a.keys.iter().filter(|k| k.frame > frame).min_by_key(|k| k.frame))
         {
             action = Some(("timeline.setFrame", json!({"document":document.id.0,"frame":key.frame})));
@@ -3503,7 +3503,7 @@ pub fn inspector(app: &mut PhotoStoreApp, ui: &mut Ui, document: &photostore_doc
                     action = Some(("timeline.setTransformAnimation", json!({"document":document.id.0,"layer":layer.id.0,"enabled":false})));
                     ui.ctx().data_mut(|d| d.remove::<bool>(confirm_id));
                 }
-                if ui.button("Cancel").clicked() {
+                if ui.button(tl!("Cancel")).clicked() {
                     ui.ctx().data_mut(|d| d.remove::<bool>(confirm_id));
                 }
             });
@@ -3516,7 +3516,7 @@ pub fn inspector(app: &mut PhotoStoreApp, ui: &mut Ui, document: &photostore_doc
         let source_in = range.and_then(|r| r.playback.as_ref().map(|playback| playback.source_in_seconds)).unwrap_or(video.playback.source_in_seconds);
         let speed = range.and_then(|r| r.playback.as_ref().map(|playback| playback.speed)).unwrap_or(video.playback.speed);
         ui.horizontal(|ui| {
-            ui.label(format!("Timing  {start}–{end}  ·  {:.2} fps", timeline.fps));
+            ui.label(crate::i18n::fmt(tl!("Timing  {start}–{end}  ·  {fps} fps"), &[("start", &start.to_string()), ("end", &end.to_string()), ("fps", &format!("{:.2}", timeline.fps))]));
             if editable {
                 if let Some(value) = number_field(
                     ui,

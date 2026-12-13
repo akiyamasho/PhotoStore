@@ -3444,3 +3444,217 @@ fontWeight	Italic	斜体
 	Main track magnet	メイントラックのマグネット
 	Add marker	マーカーを追加
 	Tool shortcuts take priority after you click the timeline. To use a timeline action on a shared key, assign it a free shortcut. Text fields keep their editing keys.	タイムラインをクリックした後も、ツールのショートカットが優先されます。同じキーを使うタイムライン操作には、空いているキーを割り当ててください。テキスト入力中は編集用のキーが使えます。
+
+# Document tabs and previously untranslated interface labels.
+	+ Track	＋ トラック
+	3 Times	3 回
+	Active timeline mode	現在のタイムラインモード
+	Add Alternate	代替ショートカットを追加
+	Add Filter Mask from Selection	選択範囲からフィルターマスクを追加
+	Add Video Keyframe	ビデオキーフレームを追加
+	Add White Filter Mask	白いフィルターマスクを追加
+	After	後
+	Alternate shortcut removed.	代替ショートカットを削除しました。
+	Audio Clip	オーディオクリップ
+	Automatically save shortcuts to	ショートカットの自動保存先
+	Before	前
+	Check for Updates…	アップデートを確認…
+	Choose a destination	保存先を選択
+	Clear Time-lapse History…	タイムラプスの履歴を消去…
+	Close timeline	タイムラインを閉じる
+	Convert to Frame Animation	フレームアニメーションに変換
+	Convert to Video Timeline	ビデオタイムラインに変換
+	Copy Filter Mask To	フィルターマスクのコピー先
+	Create Frame Animation	フレームアニメーションを作成
+	Current shortcut	現在のショートカット
+	Default tool order	既定のツール順序
+	Delete Clip	クリップを削除
+	Delete Opacity Keyframe	不透明度キーフレームを削除
+	Delete Smart Filter	スマートフィルターを削除
+	Delete Video Keyframe	ビデオキーフレームを削除
+	Delete clip	クリップを削除
+	Delete track	トラックを削除
+	Destination Smart Object	変更先のスマートオブジェクト
+	Disable All Smart Filters	すべてのスマートフィルターを無効化
+	Edit Alternate	代替ショートカットを編集
+	Edit Smart Filter	スマートフィルターを編集
+	Editing Smart Object contents	スマートオブジェクトの内容を編集中
+	Enable All Smart Filters	すべてのスマートフィルターを有効化
+	Enable/Disable	有効／無効
+	Enable/Disable Filter Mask	フィルターマスクの有効／無効を切り替え
+	Enter a whole number from 1 to 65536	1～65536 の整数を入力してください
+	Enter a whole number from 1 to 65536 for this document	このドキュメントには 1～65536 の整数を入力してください
+	Export PhotoStore Set…	PhotoStore セットを書き出し…
+	Export Time-lapse Video…	タイムラプス動画を書き出し…
+	Export the current draft shortcuts without applying them	編集中のショートカットを適用せずに書き出します
+	Filter Mask	フィルターマスク
+	First frame	最初のフレーム
+	Fit timeline to view	タイムライン全体を表示
+	Forever	無限
+	Frame Animation	フレームアニメーション
+	Frame delay (ms)	フレームの表示時間（ms）
+	Frames	フレーム
+	Generative Fill…	生成塗りつぶし…
+	Hide selected clip keyframes	選択したクリップのキーフレームを非表示
+	Import Audio…	オーディオを読み込み…
+	Insert Private File…	記録対象外のファイルを挿入…
+	Insert Private Photo…	記録対象外の写真を挿入…
+	Invert Filter Mask	フィルターマスクを反転
+	Last frame	最後のフレーム
+	Layer tracks	レイヤートラック
+	Load a keyboard shortcut set saved as .kys or PhotoStore JSON	.kys または PhotoStore JSON 形式のショートカットセットを読み込みます
+	Loop count	ループ回数
+	Make Frames From Layers	レイヤーからフレームを作成
+	Max opacity	最大不透明度
+	Min opacity	最小不透明度
+	Minimum opacity must be no greater than maximum opacity	最小不透明度は最大不透明度以下にしてください
+	Missing parent	親ドキュメントが見つかりません
+	Move Down	下へ移動
+	Move Filter Mask To	フィルターマスクの移動先
+	Move Up	上へ移動
+	Mute	ミュート
+	Mute track	トラックをミュート
+	Native PhotoStore JSON; accepted changes only. Empty disables automatic saving.	変更を確定すると PhotoStore の JSON 形式で保存します。空欄の場合は自動保存しません。
+	Native PhotoStore only	PhotoStore 形式のみ
+	Next Document	次のドキュメント
+	Next frame (→)	次のフレーム（→）
+	Next frame page	次のフレームページ
+	Once	1 回
+	Onion Skin	オニオンスキン
+	Onion Skin Settings	オニオンスキン設定
+	Overwrite	上書き
+	PhotoStore Releases	PhotoStore のリリース
+	Ping-pong	往復
+	Play/Pause Timeline	タイムラインの再生／一時停止
+	Press keys for an alternate binding…	代替ショートカットのキーを押してください…
+	Previous Document	前のドキュメント
+	Previous frame (←)	前のフレーム（←）
+	Previous frame page	前のフレームページ
+	Private Time-lapse Layer	タイムラプスの記録対象外レイヤー
+	Recording Settings…	記録設定…
+	Releases	リリース
+	Relink…	再リンク…
+	Remove Alternate	代替ショートカットを削除
+	Replace Filter Mask?	フィルターマスクを置き換えますか？
+	Replace existing mask	既存のマスクを置き換え
+	Return to Parent	親ドキュメントに戻る
+	Right-click to edit or remove this alternate	右クリックで代替ショートカットを編集または削除できます
+	Ripple Delete (close gap)	リップル削除（隙間を詰める）
+	Save Contents	内容を保存
+	Selected clip keyframes (Alt+K)	選択したクリップのキーフレーム（Alt+K）
+	Selected layers	選択したレイヤー
+	Set Frame Delay	フレームの表示時間を設定
+	Set Opacity Keyframe	不透明度キーフレームを設定
+	Shared Smart Object contents	共有スマートオブジェクトの内容
+	Shared instances	共有インスタンス
+	Shortcut draft is malformed; fix or cancel it before saving.	編集中のショートカットに不備があります。修正するか、編集をキャンセルしてください。
+	Show Filter Mask	フィルターマスクを表示
+	Show Filter Mask Overlay	フィルターマスクのオーバーレイを表示
+	Show selected clip Properties	選択したクリップのプロパティを表示
+	Show the mask as an overlay	マスクを重ねて表示
+	Smart Filter Mask	スマートフィルターマスク
+	Smart Object source	スマートオブジェクトのソース
+	Split	分割
+	Split at playhead	再生ヘッドの位置で分割
+	Split selected clip (⌘B)	選択したクリップを分割（⌘B）
+	Stop Timeline	タイムラインを停止
+	The destination already has a Smart Filter mask.	変更先にはすでにスマートフィルターマスクがあります。
+	The document changed; reopen settings	ドキュメントが変更されました。設定を開き直してください
+	The source document is no longer open.	元のドキュメントはすでに閉じられています。
+	Time-lapse Recording	タイムラプス記録
+	Time-lapse Replay	タイムラプス再生
+	Toggle Opacity Stopwatch	不透明度のストップウォッチを切り替え
+	Total plays (1–65536)	総再生回数（1～65536）
+	Tween	トゥイーン
+	Unassigned	未割り当て
+	Update	更新
+	Video Timeline	ビデオタイムライン
+	absolute path to a native .json file	PhotoStore 形式の .json ファイルの絶対パス
+	{n} imported entries are unsupported in PhotoStore.	読み込んだ項目のうち {n} 件は PhotoStore でサポートされていません。
+	Relink Source…	素材を再リンク…
+	Rasterize Video Layer	ビデオレイヤーをラスタライズ
+	A missing or disabled proxy uses the original preview.	プロキシが見つからない、または無効な場合は、元の素材でプレビューします。
+	Adapter arguments (JSON array)	アダプターの引数（JSON 配列）
+	Add audio track	オーディオトラックを追加
+	Add point	ポイントを追加
+	Alt-drag value · drag horizontally to retime	Alt＋ドラッグで値を変更、左右にドラッグして時刻を変更
+	CapCut 9.5.0 · Shortcut 1 reference (107 actions and gestures)	CapCut 9.5.0 のショートカット 1（107 の操作とジェスチャー）
+	Check setup	設定を確認
+	Choose Cancel to keep recording paused and preserve the history.	履歴を残して記録を一時停止したままにするには、キャンセルを選択してください。
+	Clear derived disk proxies	ディスク上の生成済みプロキシを消去
+	Clear resident media cache	メモリ内のメディアキャッシュを消去
+	Close every document tab to install.	インストールするには、すべてのドキュメントタブを閉じてください。
+	Confirm replacement below, even if the save dialog asked to replace a file.	保存ダイアログで確認した場合も、ここで上書きを許可してください。
+	Convert Smart Object to layers	スマートオブジェクトをレイヤーに変換
+	Delete all opacity keyframes and keep the current value?	すべての不透明度キーフレームを削除して、現在の値を保持しますか？
+	Delete all position keyframes and keep the current value?	すべての位置キーフレームを削除して、現在の値を保持しますか？
+	Delete key	キーフレームを削除
+	Delete opacity key	不透明度キーフレームを削除
+	Delete position key	位置キーフレームを削除
+	Disable Time-lapse	タイムラプスを無効化
+	Disable Transform animation and remove keys	変形アニメーションを無効にしてキーフレームを削除
+	Downloading runs in the background. Close this dialog to keep editing; reopen Check for Updates to see progress. Close all document tabs before installing.	ダウンロード中も、このダイアログを閉じて編集を続けられます。「アップデートを確認」で進行状況を確認できます。インストール前にすべてのドキュメントタブを閉じてください。
+	Drag to resize track controls	ドラッグしてトラック操作欄の幅を変更
+	Edit Smart Object contents	スマートオブジェクトの内容を編集
+	Edit shortcuts…	ショートカットを編集…
+	Executable	実行ファイル
+	Export always uses originals. Proxies never replace source files.	書き出しには常に元の素材を使用します。プロキシで元のファイルは置き換わりません。
+	Export the recorded canvas actions as a video.	記録したキャンバス操作を動画として書き出します。
+	Extend to timeline end	タイムラインの末尾まで延長
+	Extract / Restore audio	オーディオの抽出／復元
+	Fit timeline to content	素材全体が収まるようにタイムラインを調整
+	Fit timeline to panel	パネルに合わせてタイムラインを表示
+	Full timeline	タイムライン全体
+	Generative Fill	生成塗りつぶし
+	Group selected layers	選択したレイヤーをグループ化
+	Import audio…	オーディオを読み込み…
+	Install and Quit	インストールして終了
+	Keyboard shortcuts…	キーボードショートカット…
+	Layer is locked	レイヤーはロックされています
+	MP4 background (no alpha)	MP4 の背景（透明度なし）
+	Match surrounding colors and lighting	周囲の色と照明に合わせる
+	Next key	次のキーフレーム
+	Next opacity key	次の不透明度キーフレーム
+	Next position key	次の位置キーフレーム
+	Output	出力
+	Output path	出力先
+	Preparing preview · the last complete frame remains visible	プレビューを準備中。最後に表示したフレームを表示しています
+	Previous key	前のキーフレーム
+	Previous opacity key	前の不透明度キーフレーム
+	Previous position key	前の位置キーフレーム
+	Provider	プロバイダー
+	Purge deletes the existing time-lapse history. This cannot be undone.	タイムラプスの履歴を消去します。この操作は取り消せません。
+	Record canvas actions	キャンバス操作を記録
+	Recording storage is capped at 256 MiB.	記録の保存容量は最大 256 MiB です。
+	Replace existing file at this destination	出力先の既存ファイルを置き換え
+	Ripple following clips on move	移動時に後続クリップも移動
+	Set opacity key	不透明度キーフレームを設定
+	Set position key	位置キーフレームを設定
+	Show the entire timeline  ⇧Z	タイムライン全体を表示  ⇧Z
+	Speed curve	速度カーブ
+	The save dialog cannot confirm replacement of numbered frames. Confirm below if they may be replaced.	保存ダイアログでは連番フレームの上書きを確認できません。上書きを許可する場合は、ここで確認してください。
+	This permanently deletes the recorded history for this document. The artwork and recording setting are unchanged.	このドキュメントの記録履歴を完全に削除します。画像と記録設定はそのままです。
+	Time-lapse settings are fixed when the canvas is created.	タイムラプス設定はキャンバスの作成時に確定します。
+	Timeline settings	タイムライン設定
+	Timeline shortcut reference…	タイムラインのショートカット一覧…
+	Timeout (seconds)	タイムアウト（秒）
+	Track volume	トラックの音量
+	Turn off Time-lapse Recording?	タイムラプス記録を無効にしますか？
+	Ungroup selected layers	選択したレイヤーのグループを解除
+	Use disk proxies	ディスク上のプロキシを使用
+	Wait for background jobs to finish before installing.	バックグラウンド処理が完了してからインストールしてください。
+	Zoom in  ⌘+ / ⌘=	拡大  ⌘+ / ⌘=
+	Zoom out  ⌘−	縮小  ⌘−
+	The playhead is outside the selected video clip	再生ヘッドが選択したビデオクリップの範囲外にあります
+	Sequence output: {path}	連番の出力先：{path}
+	Actual output: {path}	実際の出力先：{path}
+	Resize clip edge · {frames} frames	クリップ端を調整 · {frames} フレーム
+	Extend timeline to {frames} frames	タイムラインを {frames} フレームまで延長
+	Duration: {frames} frames · {seconds} s	長さ：{frames} フレーム · {seconds} 秒
+	Video Clip · {name}	ビデオクリップ · {name}
+	Clip details · {name}	クリップの詳細 · {name}
+	Keyframes · {name}	キーフレーム · {name}
+	Timing  {start}–{end}  ·  {fps} fps	タイミング  {start}～{end}  ·  {fps} fps
+	Audio clip details · {name}	オーディオクリップの詳細 · {name}
+	Frames: {count}	フレーム数：{count}
+	Frame {current}/{total}	フレーム {current}/{total}

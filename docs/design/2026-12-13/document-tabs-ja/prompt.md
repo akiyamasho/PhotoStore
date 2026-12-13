@@ -1,0 +1,7 @@
+# GPT Image design reference
+
+Generated with the built-in GPT Image tool on 2026-12-13 using an original text prompt and no attached images. All artwork is synthetic. This is a generated mockup. Reference reviewed for active-tab change and the localized menu lines. The attached user screenshot informed the text only.
+
+## Exact prompt
+
+Create a GPT Image design reference for two small fixes in PhotoStore, an independent dark native desktop image editor. Use a clean landscape storyboard of three app-detail crops on neutral charcoal. In the top row show two consecutive states of the same document tab strip, each with two synthetic file-name tabs A.psd and B.psd. The first state highlights A.psd, the second highlights B.psd; between them place a small annotation outside the UI with exactly “Ctrl+Tab”. Show no tab reordering or modal overlay. Make the tabs native-looking and visually distinguish the active tab. In the lower crop show the PhotoStore dark charcoal Layers panel context menu with five evenly padded, left-aligned Japanese menu rows. In order write exactly “素材を置き換え…”, “フレームを再読み込み”, “素材を再リンク…”, “ビデオレイヤーをラスタライズ”, “レイヤーマスクを追加”. Show only Japanese labels in that crop. Use readable compact typography, gray dividers, and a muted rectangular hover highlight on the rasterize row. Keep the result a focused product design mockup using synthetic content only, with no external app logos, no characters, no private artwork, and no decorative text.

@@ -22,6 +22,8 @@ pub const TOP_MENUS: [&str; 11] = ["File", "Edit", "Image", "Layer", "Type", "Se
 /// UI-level commands (handled by the shell rather than the engine): id, label, menu, shortcut.
 pub const UI_COMMANDS: &[(&str, &str, &[&str], Option<&str>)] = &[
     ("ui.symmetryTransform", "Transform Symmetry", &[], None),
+    ("window.nextDocument", "Next Document", &["Window"], Some("Ctrl+Tab")),
+    ("window.previousDocument", "Previous Document", &["Window"], Some("Ctrl+Shift+Tab")),
     ("file.open", "Open…", &["File"], Some("Cmd+O")),
     ("file.save", "Save", &["File"], Some("Cmd+S")),
     ("file.saveAs", "Save As…", &["File"], Some("Cmd+Shift+S")),
@@ -159,6 +161,12 @@ pub fn invoke(app: &mut PhotoStoreApp, ctx: &egui::Context, id: &str, params: Va
 
 /// [`invoke`] without the unsaved-changes prompt, for once the user has already answered it.
 pub(crate) fn invoke_unguarded(app: &mut PhotoStoreApp, ctx: &egui::Context, id: &str, params: Value) -> Result<Value, String> {
+    if matches!(id, "window.nextDocument" | "window.previousDocument") {
+        let current = app.session.active_index().ok_or("no document open")?;
+        let count = app.session.documents().len();
+        let next = if id == "window.nextDocument" { (current + 1) % count } else { (current + count - 1) % count };
+        return app.run("document.activate", json!({"document": next})).inspect(|_| app.jobs.focus = None);
+    }
     if let Some(result) = crate::recording_ui::invoke(app, ctx, id, &params) {
         return result;
     }
@@ -597,6 +605,9 @@ fn open_path(app: &mut PhotoStoreApp, path: &str) -> Result<Value, String> {
 }
 
 pub fn is_enabled(app: &PhotoStoreApp, id: &str) -> bool {
+    if matches!(id, "window.nextDocument" | "window.previousDocument") {
+        return app.session.documents().len() > 1 || (app.jobs.focus.is_some() && app.session.active_index().is_some());
+    }
     if id == "notebook.jump" {
         return app.session.active().is_some_and(|st| st.notebook);
     }

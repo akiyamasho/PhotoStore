@@ -101,7 +101,7 @@ pub(crate) fn draw_track_volume_control(app: &mut PhotoStoreApp, ui: &mut Ui, tr
     if saved.is_some() && pending.is_none() { ui.ctx().data_mut(|data| data.remove::<(u64, f64)>(value_id)); }
     let visible_db = pending.unwrap_or(initial);
     let label = if track.volume == 0.0 && pending.is_none() { "Off".to_string() } else { format!("{visible_db:+.0}dB") };
-    let response = ui.add_sized([40.0, 17.0], egui::Button::new(label)).on_hover_text("Track volume");
+    let response = ui.add_sized([40.0, 17.0], egui::Button::new(label)).on_hover_text(tl!("Track volume"));
     let set_volume = |app: &mut PhotoStoreApp, value: f64| {
         if let Some(owner) = legacy_owner {
             dispatch(app, "timeline.setLayerAudio", json!({"layer":owner.0,"volume":value}));
@@ -112,7 +112,7 @@ pub(crate) fn draw_track_volume_control(app: &mut PhotoStoreApp, ui: &mut Ui, tr
     egui::Popup::menu(&response).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
         ui.label(format!("{} volume", track.name));
         let mut off = track.volume == 0.0;
-        if ui.checkbox(&mut off, "Off").changed() {
+        if ui.checkbox(&mut off, tl!("Off")).changed() {
             set_volume(app, if off {0.0} else {1.0});
             ui.ctx().data_mut(|data| data.remove::<(u64, f64)>(value_id));
         }
@@ -604,7 +604,7 @@ pub fn show(app: &mut PhotoStoreApp, ui: &mut Ui, timeline: &Timeline, lane_widt
     let selected =
         ui.ctx().data(|d| d.get_temp::<u64>(selected_id(doc))).and_then(|id| tracks.iter().flat_map(|tr| tr.clips.iter()).find(|c| c.id == id).cloned());
     if let Some(clip) = selected {
-        egui::CollapsingHeader::new(RichText::new(format!("Audio clip details · {}", clip.name)).color(t.text_dim)).default_open(false).show(ui, |ui| {
+        egui::CollapsingHeader::new(RichText::new(crate::i18n::fmt(tl!("Audio clip details · {name}"), &[("name", &clip.name)])).color(t.text_dim)).default_open(false).show(ui, |ui| {
             clip_properties(app, ui, doc, &clip, &t);
         });
     }

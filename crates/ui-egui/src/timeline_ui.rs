@@ -142,7 +142,7 @@ pub(crate) fn media_preview_menu(app:&mut PhotoStoreApp,ui:&mut Ui) {
         match photostore_engine::media_proxy::status() {
             Ok(status)=>{
                 let mut enabled=status.enabled;
-                if ui.checkbox(&mut enabled,"Use disk proxies").changed() {let _=app.run("media.proxy.configure",json!({"enabled":enabled}));}
+                if ui.checkbox(&mut enabled,tl!("Use disk proxies")).changed() {let _=app.run("media.proxy.configure",json!({"enabled":enabled}));}
                 ui.weak(format!("{} proxies · {:.1} MiB",status.proxy_count,status.used_bytes as f64/1048576.0));
                 let mut limit=(status.configured_limit_bytes/1048576).clamp(1,10240);
                 if ui.add(egui::DragValue::new(&mut limit).range(1..=10240).suffix(" MiB cache limit")).changed() {let _=app.run("media.proxy.configure",json!({"limitBytes":limit*1048576}));}
@@ -158,17 +158,17 @@ pub(crate) fn media_preview_menu(app:&mut PhotoStoreApp,ui:&mut Ui) {
                 ui.close();
             }
         }
-        if ui.button("Clear derived disk proxies").clicked() {
+        if ui.button(tl!("Clear derived disk proxies")).clicked() {
             if let Err(error)=app.run("media.proxy.clear",json!({})) {app.ui.status=error;app.ui.status_error=true;}
         }
-        if ui.button("Clear resident media cache").clicked() {
+        if ui.button(tl!("Clear resident media cache")).clicked() {
             if let Err(error)=app.run("media.cache.clear",json!({})) {app.ui.status=error;app.ui.status_error=true;}
             app.ui.timeline.frame_thumbs.clear();
         }
         let budget=photostore_engine::media_budget::status();
         ui.weak(format!("Resident media: {:.1} / {:.0} MiB",budget.total_used_bytes as f64/1048576.0,budget.total_limit_bytes as f64/1048576.0));
-        ui.weak("Export always uses originals. Proxies never replace source files.");
-        ui.weak("A missing or disabled proxy uses the original preview.");
+        ui.weak(tl!("Export always uses originals. Proxies never replace source files."));
+        ui.weak(tl!("A missing or disabled proxy uses the original preview."));
     });
 }
 
@@ -737,9 +737,9 @@ pub fn windows(app: &mut PhotoStoreApp, parent: &mut Ui) {
                     let timecode = format!("{:02}:{:02}:{:02}", (display_time / 60.0) as u32, display_time as u32 % 60, display_frame % tl.fps.round().max(1.0) as usize);
                     ui.label(RichText::new(timecode).color(t.text_dim).monospace());
                     if matches!(tl.mode, photostore_doc::TimelineMode::Video) {
-                        if ui.small_button("−").on_hover_text("Zoom out").clicked() { app.ui.timeline.zoom = (app.ui.timeline.zoom / 1.25).clamp(0.25, 8.0); }
-                        if ui.small_button("Fit").on_hover_text("Fit timeline to panel").clicked() { app.ui.timeline.zoom = 1.0; }
-                        if ui.small_button("+").on_hover_text("Zoom in").clicked() { app.ui.timeline.zoom = (app.ui.timeline.zoom * 1.25).clamp(0.25, 8.0); }
+                        if ui.small_button("−").on_hover_text(tl!("Zoom out")).clicked() { app.ui.timeline.zoom = (app.ui.timeline.zoom / 1.25).clamp(0.25, 8.0); }
+                        if ui.small_button(tl!("Fit")).on_hover_text(tl!("Fit timeline to panel")).clicked() { app.ui.timeline.zoom = 1.0; }
+                        if ui.small_button("+").on_hover_text(tl!("Zoom in")).clicked() { app.ui.timeline.zoom = (app.ui.timeline.zoom * 1.25).clamp(0.25, 8.0); }
                         let _ = ui.checkbox(&mut app.ui.timeline.snap_frames, tl!("Snap"));
                     }
                     if matches!(tl.mode, photostore_doc::TimelineMode::Video)
@@ -759,7 +759,7 @@ pub fn windows(app: &mut PhotoStoreApp, parent: &mut Ui) {
                         }
                         if matches!(tl.mode, photostore_doc::TimelineMode::Video) {
                             ui.menu_button("⋯", |ui| {
-                                ui.label("Timeline settings");
+                                ui.label(tl!("Timeline settings"));
                                 let mut fps = tl.fps;
                                 if ui.add(egui::DragValue::new(&mut fps).speed(0.5).range(1.0..=1000.0).suffix(" fps")).changed() { act = Some(("timeline.setProps", json!({"fps":fps}))); }
                                 let mut duration = tl.duration as u64;
@@ -1031,9 +1031,9 @@ fn timeline_shortcut_help(app: &mut PhotoStoreApp, parent: &mut Ui) {
     let mut close_requested = false;
     egui::Window::new("Timeline shortcuts").id(open_id).open(&mut open).default_width(460.0).show(parent.ctx(), |ui| {
         ui.horizontal(|ui| {
-            ui.label("Search");
+            ui.label(tl!("Search"));
             ui.add(egui::TextEdit::singleline(&mut query).desired_width(250.0));
-            if ui.button("Edit shortcuts…").clicked() {
+            if ui.button(tl!("Edit shortcuts…")).clicked() {
                 edit = true;
                 close_requested = true;
             }
@@ -1067,7 +1067,7 @@ fn timeline_shortcut_help(app: &mut PhotoStoreApp, parent: &mut Ui) {
                 });
             }
             ui.separator();
-            ui.label(RichText::new("CapCut 9.5.0 · Shortcut 1 reference (107 actions and gestures)").strong());
+            ui.label(RichText::new(tl!("CapCut 9.5.0 · Shortcut 1 reference (107 actions and gestures)")).strong());
             let mut last_category = String::new();
             for (category, action, binding) in crate::shortcuts::capcut_reference_rows() {
                 let mapping = crate::shortcuts::capcut_reference_mapping(&action, &binding);

@@ -74,7 +74,7 @@ pub fn body(app: &mut PhotoStoreApp, ctx: &egui::Context, ui: &mut Ui, fields: &
         ui.colored_label(ui.visuals().error_fg_color, error);
     }
     if matches!(state.as_str(), "available" | "downloading" | "ready") {
-        ui.weak("Downloading runs in the background. Close this dialog to keep editing; reopen Check for Updates to see progress. Close all document tabs before installing.");
+        ui.weak(tl!("Downloading runs in the background. Close this dialog to keep editing; reopen Check for Updates to see progress. Close all document tabs before installing."));
     }
     ui.add_space(8.0);
     ui.horizontal(|ui| {
@@ -87,7 +87,7 @@ pub fn body(app: &mut PhotoStoreApp, ctx: &egui::Context, ui: &mut Ui, fields: &
         if state == "ready" {
             let can_install =
                 fields.get("canInstall").and_then(Value::as_bool).unwrap_or(true) && app.session.documents().is_empty() && !app.session.has_jobs();
-            if ui.add_enabled(can_install, egui::Button::new("Install and Quit")).clicked() {
+            if ui.add_enabled(can_install, egui::Button::new(tl!("Install and Quit"))).clicked() {
                 call(app, fields, "app.update.install");
                 if fields.get("quit").and_then(Value::as_bool) == Some(true) {
                     app.ui.dialogs.retain(|d| !owns(&d.fields));
@@ -103,9 +103,9 @@ pub fn body(app: &mut PhotoStoreApp, ctx: &egui::Context, ui: &mut Ui, fields: &
         }
     });
     if state == "ready" && !app.session.documents().is_empty() {
-        ui.weak("Close every document tab to install.");
+        ui.weak(tl!("Close every document tab to install."));
     }
     if state == "ready" && app.session.has_jobs() {
-        ui.weak("Wait for background jobs to finish before installing.");
+        ui.weak(tl!("Wait for background jobs to finish before installing."));
     }
 }
