@@ -618,3 +618,10 @@ only. The immutable tag `v0.16.0` points to exact source `a87fd1049844a41d456cbd
 - [Stable release v0.21.13](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.21.13), release ID `480462485`, targets `6b5489539777c2ce77afd4e556ec627fdcf783fd`. The mounted production app contained the new PhotoStore icon.
 - The audited Apple silicon app and CLI matched the full source SHA and the published asset sizes and digests. DMG (45,324,408 bytes) `ca374daad754dda9ed600306ab1ba4a925102e3a2d21fe2ce95a67a1da2598fb`. CLI ZIP (34,637,078 bytes) `cfe6fd381f53c8e7203fca0c2f67086ba821d99b3076f47526d77cbf6a4bd533`. The release includes `SHA256SUMS`.
 - Both binaries use the local release certificate with hardened runtime and are unnotarized. Delivery covered publication. The local build scheduler stayed disabled.
+
+## 2026-12-13 — Single export approval and About layout
+
+- [Stable release v0.21.14](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.21.14), release ID `480490555`, targets `41c2fbfcee474f90c022d5d7be2d4d67dee9b549`. The mounted app contained the photographic-print icon.
+- A separate instance of the signed app used temporary preferences and a disposable document. The native Render Video flow refused unapproved replacement. The approved Render Video and Export Time-lapse flows each replaced their test file with a readable H.264 MP4. The About logo and version were inspected in English and Japanese.
+- Signatures, bundle identity, architecture, source SHA, checksums, and published asset digests matched. DMG (45,329,078 bytes) `27f2e21477fecb9c8b6a852463878989469f79238ce3adc951e3b3b53c358dc9`. CLI ZIP (34,648,050 bytes) `69458aa1d5b06124187d3c36fd5866a04d625f68967ef60468b82b02413c0e56`. The artifacts are locally signed and unnotarized.
+- Installed the verified app at `/Applications/PhotoStore.app`. Its executable SHA-256 is `d9f3a4fa0ba6fe4c1c4d5484ff6c148fbc6d3ea2b19ddd69100557b3891d8d87`. The prior bundle was preserved at `/Applications/.PhotoStore.rollback.20261213-232242.9492.app`. The local build scheduler stayed disabled.
