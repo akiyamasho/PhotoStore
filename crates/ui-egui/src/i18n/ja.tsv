@@ -3658,3 +3658,5 @@ fontWeight	Italic	斜体
 	Audio clip details · {name}	オーディオクリップの詳細 · {name}
 	Frames: {count}	フレーム数：{count}
 	Frame {current}/{total}	フレーム {current}/{total}
+
+	Replace existing numbered frames at this destination	出力先の既存の連番フレームを置き換え

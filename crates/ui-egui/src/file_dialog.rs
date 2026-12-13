@@ -26,6 +26,8 @@ pub enum FileDialogRequest {
     /// Files to read: several for File › Open, one for a command that reads a file (Place,
     /// scripts, notes, presets). Starts in `initial_dir` (the last-used folder, UI-217-3).
     Open { multiple: bool, initial_dir: Option<String>, extensions: Option<Vec<String>> },
+    /// Choose a destination directory without asking to replace a file.
+    Folder { initial_dir: Option<String> },
     /// Where to write, starting from `suggested` (a file name, or the document's own path).
     Save { suggested: String },
 }
@@ -97,6 +99,7 @@ impl PhotoStoreApp {
         }
         let kind = match request {
             FileDialogRequest::Open { .. } => "open",
+            FileDialogRequest::Folder { .. } => "folder",
             FileDialogRequest::Save { .. } => "save",
         };
         let then: Then = Box::new(move |app, answer| answer.map_or_else(|| Err(CANCELLED.into()), |a| then(app, a)));
@@ -118,6 +121,22 @@ impl PhotoStoreApp {
         self.ask_file(FileDialogRequest::Save { suggested: suggested.to_string_lossy().into_owned() }, move |app, answer| match answer {
             FileDialogAnswer::SaveTo(path) => then(app, Self::lowercased_extension(app, path)),
             _ => Err(UNEXPECTED.into()),
+        })
+    }
+
+    /// Choose a directory for an export whose replacement consent is handled by its form.
+    pub(crate) fn pick_output_folder(&mut self, suggested: &str, then: impl FnOnce(&mut Self, String) -> Result<Value, String> + 'static) -> Result<Value, String> {
+        if cfg!(target_arch = "wasm32") {
+            return self.pick_save(suggested, then);
+        }
+        let name = std::path::Path::new(suggested).file_name().and_then(|s| s.to_str()).filter(|s| !s.is_empty()).ok_or("invalid output filename")?.to_owned();
+        let initial_dir = self.session.active().and_then(|d| d.path.as_deref()).and_then(|p| std::path::Path::new(p).parent()).filter(|p| p.is_absolute()).map(|p| p.to_string_lossy().into_owned());
+        self.ask_file(FileDialogRequest::Folder { initial_dir }, move |app, answer| {
+            let FileDialogAnswer::Paths(mut paths) = answer else { return Err(UNEXPECTED.into()) };
+            let folder = paths.pop().ok_or(CANCELLED)?;
+            let folder = std::path::Path::new(&folder);
+            if !folder.is_absolute() { return Err("output folder must be an absolute path".into()); }
+            then(app, folder.join(&name).to_string_lossy().into_owned())
         })
     }
 

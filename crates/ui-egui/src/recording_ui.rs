@@ -61,7 +61,7 @@ fn export_form(app: &mut PhotoStoreApp, target: DocId, path: String) -> Result<V
 fn start_export(app: &mut PhotoStoreApp) -> Result<Value, String> {
     let target = active_doc(app)?;
     let stem = app.session.active().map(|s| s.doc.name.rsplit_once('.').map_or(s.doc.name.as_str(), |(n, _)| n)).unwrap_or("Untitled");
-    app.pick_save(&format!("{stem}-time-lapse.mp4"), move |app, path| export_form(app, target, path))
+    app.pick_output_folder(&format!("{stem}-time-lapse.mp4"), move |app, path| export_form(app, target, path))
 }
 
 fn private_import(app: &mut PhotoStoreApp, photo: bool) -> Result<Value, String> {
@@ -140,7 +140,6 @@ pub fn body(_app: &mut PhotoStoreApp, ui: &mut egui::Ui, fields: &mut Map<String
         fields.insert("overwrite".into(), json!(false));
         fields.insert("__overwriteScope".into(), json!(scope));
     }
-    ui.weak(tl!("Confirm replacement below, even if the save dialog asked to replace a file."));
     let mut overwrite = fields.get("overwrite").and_then(Value::as_bool).unwrap_or(false);
     ui.checkbox(&mut overwrite, tl!("Replace existing file at this destination"));
     fields.insert("overwrite".into(), json!(overwrite));
@@ -165,6 +164,7 @@ pub fn confirm(app: &mut PhotoStoreApp, fields: &Map<String, Value>) -> Result<V
     }
     let doc = fields.get("__targetDoc").and_then(Value::as_u64).map(DocId).ok_or("recording export has no target document")?;
     let path = fields.get("path").and_then(Value::as_str).map(str::trim).filter(|p| !p.is_empty()).ok_or("output path is required")?;
+    if !cfg!(target_arch = "wasm32") && !std::path::Path::new(path).is_absolute() { return Err("output path must be absolute".into()); }
     let mode = fields.get("mode").and_then(Value::as_str).unwrap_or("full");
     if !matches!(mode, "full" | "30seconds") {
         return Err("unknown time-lapse export length".into());

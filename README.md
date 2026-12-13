@@ -12,6 +12,8 @@ PhotoStore is a Rust-native photo and image editor with an integrated video time
 
 Mix video, still images, and audio in one timeline. Trim, reorder, and snap clips, animate layer properties with keyframes, then render from the original footage. You can also copy a pixel selection directly from the video frame at the playhead. [Timeline controls](docs/releases/0.21.10.md) · [Clip snapping](docs/releases/0.21.11.md)
 
+![PhotoStore video timeline with Position and Opacity keyframes](docs/screenshots/0.16.0/video-position-opacity.webp)
+
 ### Drawing time-lapse
 
 Enable **Record canvas actions** when creating a document. PhotoStore captures committed artwork edits so you can replay, export, or clear the recording from **Actions → Video**. The clip below shows a storyboard taking shape at 2× speed. [Recording guide](docs/action-recording.md)
@@ -22,13 +24,17 @@ Enable **Record canvas actions** when creating a document. PhotoStore captures c
 
 Open a layered PSD and choose **View → Notebook** to work through it one page at a time. Each top-level layer or group becomes a page. The **Pages** dialog lets you find and reorder pages while retaining the editable PSD layer structure. [Notebook View screenshots and release notes](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.21.1)
 
+![Notebook View showing a layered PSD as pages](docs/screenshots/0.21.1/notebook-view.webp)
+
 ### Generative Fill
 
 Select an area and choose **Edit → Generative Fill…** to generate a change on a separate undoable layer. Configure Local Codex or a custom provider in **Preferences → Generative Fill**. [Setup and adapter guide](docs/generative-fill.md)
 
+![A sailboat inserted into the selected area with Generative Fill](docs/screenshots/0.17.1/generative-fill-result.png)
+
 ## Install and run
 
-[Download PhotoStore 0.21.13 for Apple Silicon](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.21.13) · [Release notes](docs/releases/0.21.13.md)
+[Download PhotoStore 0.21.14 for Apple Silicon](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.21.14) · [Release notes](docs/releases/0.21.14.md)
 
 The macOS app and CLI use PhotoStore's local release signing certificate. From the app, choose **Help → Check for Updates…** to check for stable releases using your authenticated GitHub CLI. [In-app update setup](docs/app-updates.md)
 

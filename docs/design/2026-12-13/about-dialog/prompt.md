@@ -1,0 +1,7 @@
+# PhotoStore design reference
+
+Built-in GPT Image, 2026-12-13. Original PhotoStore implementation reference. The only image reference was `assets/app-icon/photostore-1024.png`, the canonical PhotoStore mark. Reviewed for shared spacing, center alignment, and logo placement.
+
+## Exact prompt
+
+Create a precise PhotoStore product design reference for the About dialog of the existing native dark image editor, using the attached canonical icon as the exact logo in the dialog. Show one compact screenshot-like wide crop of a centered native dialog, approximately 510 points wide. A consistent 24-point inner margin is visible all around. Top has the regular dialog title “PhotoStore について”. Below it sit three horizontal tabs “バージョン情報”, “コントリビューター”, “モデル” in order. A calm, compact center-aligned Version panel shows the attached warm photo-print icon at 72 points, the brand name PhotoStore, the description “Rust 製の画像エディター”, “バージョン 0.21.14”, then a centered short row with “GitHub”, “リリース”, and “問題を報告”. Separate the tabs, body and footer with even breathing room. Existing blue rounded OK button at lower right, with even insets and vertically centered letters. Common padding rails, modest typography, neutral charcoal panel, no excess empty horizontal space. No other app brand, no extra decoration, no human characters, no imagery other than the logo. This is an implementation mockup, not a product screenshot.

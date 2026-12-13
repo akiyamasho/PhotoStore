@@ -368,6 +368,7 @@ fn services(inbox: Inbox) -> Services {
                 reply.send(answer);
             }),
             // No save dialog on the web: the suggested name becomes the download name.
+            FileDialogRequest::Folder { .. } => reply.send(None),
             FileDialogRequest::Save { suggested } => {
                 let name = std::path::Path::new(&suggested).file_name().map_or_else(|| suggested.clone(), |n| n.to_string_lossy().to_string());
                 reply.send(Some(FileDialogAnswer::SaveTo(name)));

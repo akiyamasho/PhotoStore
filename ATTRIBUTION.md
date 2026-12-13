@@ -61,6 +61,8 @@ The other built-in ICC profiles and the generated LUT looks are produced by code
 |---|---|---|---|---|
 | `docs/design/2026-12-13/photo-print-brand/design.png` | PhotoStore photographic-print mark | PhotoStore project with GPT Image | [Prompt and provenance](docs/design/2026-12-13/photo-print-brand/prompt.md) | MIT OR Apache-2.0 |
 | `docs/media/timelapse-demo.gif` | Drawing time-lapse demonstration | PhotoStore project owner | Owner-supplied recording. Resized to 880 pixels wide and accelerated to 2× for the README. | Included with the project owner's authorization |
+| `docs/design/2026-12-13/about-dialog/design.png` | About dialog with the PhotoStore mark | PhotoStore project with GPT Image | [Prompt and provenance](docs/design/2026-12-13/about-dialog/prompt.md) | MIT OR Apache-2.0 |
+| `docs/design/2026-12-13/video-export-approval/design.png` | Video export replacement approval | PhotoStore project with GPT Image | [Prompt and provenance](docs/design/2026-12-13/video-export-approval/prompt.md) | MIT OR Apache-2.0 |
 | `docs/design/2026-12-12/background-from-layer/design.png` | Background From Layer mockup | PhotoStore project with GPT Image | [Prompt and provenance](docs/design/2026-12-12/background-from-layer/prompt.md) | MIT OR Apache-2.0 |
 | `docs/design/2026-12-13/document-tabs-ja/design.png` | Document tabs and Japanese layer menu | PhotoStore project with GPT Image | [Prompt and provenance](docs/design/2026-12-13/document-tabs-ja/prompt.md) | MIT OR Apache-2.0 |
 | `docs/design/2026-12-13/video-frame-copy/design.png` | Video frame pixel clipboard workflow | PhotoStore project with GPT Image | [Prompt and provenance](docs/design/2026-12-13/video-frame-copy/prompt.md) | MIT OR Apache-2.0 |

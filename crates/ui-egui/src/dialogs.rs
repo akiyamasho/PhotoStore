@@ -109,9 +109,13 @@ pub fn show(app: &mut PhotoStoreApp, ctx: &egui::Context) {
             None => egui::Modal::default_area(id),
         };
         let color_picker = crate::color_picker_ui::owns(&fields);
+        let about_tabs = d.kind == DialogKind::About && fields.get("systemInfo").and_then(Value::as_bool) != Some(true);
+        const ABOUT_MARGIN: i8 = 24;
         let mut modal = egui::Modal::new(id).area(area).backdrop_color(egui::Color32::TRANSPARENT);
         if color_picker {
             modal = modal.frame(egui::Frame::popup(&ctx.global_style()).inner_margin(16));
+        } else if about_tabs {
+            modal = modal.frame(egui::Frame::popup(&ctx.global_style()).inner_margin(ABOUT_MARGIN));
         }
         // Photoshop doesn't dim the window behind dialogs: previews must be judged at true contrast.
         let modal = modal.show(ctx, |ui| {
@@ -119,7 +123,12 @@ pub fn show(app: &mut PhotoStoreApp, ctx: &egui::Context) {
                 ui.disable();
             }
             sizing = ui.is_sizing_pass();
-            ui.set_min_width(380.0);
+            if about_tabs {
+                let available = (ctx.content_rect().width() - 2.0 * f32::from(ABOUT_MARGIN) - 16.0).max(0.0);
+                ui.set_width(available.min(510.0));
+            } else {
+                ui.set_min_width(380.0);
+            }
             let wide = crate::prefs_ui::width(&d.fields, (ctx.content_rect().width() - 48.0).max(380.0));
             if let Some(w) = wide {
                 ui.set_min_width(w.min(460.0));
@@ -127,20 +136,15 @@ pub fn show(app: &mut PhotoStoreApp, ctx: &egui::Context) {
             if d.kind == DialogKind::NewDocument {
                 ui.set_min_width(800.0);
             }
-            // The About window: room for the contributor table, the same width on every tab.
-            let about_tabs = d.kind == DialogKind::About && d.fields.get("systemInfo").and_then(Value::as_bool) != Some(true);
-            if about_tabs {
-                ui.set_min_width(700.0);
+            if !about_tabs {
+                ui.set_max_width(wide.unwrap_or(if d.kind == DialogKind::NewDocument {
+                    800.0
+                } else if d.kind == DialogKind::LayerStyle || d.fields.contains_key("__export") || color_picker {
+                    600.0
+                } else {
+                    440.0
+                }));
             }
-            ui.set_max_width(wide.unwrap_or(if d.kind == DialogKind::NewDocument {
-                800.0
-            } else if about_tabs {
-                700.0
-            } else if d.kind == DialogKind::LayerStyle || d.fields.contains_key("__export") || crate::color_picker_ui::owns(&d.fields) {
-                600.0
-            } else {
-                440.0
-            }));
             if let Some(w) = crate::file_ui::dialog_width(&d.fields) {
                 ui.set_min_width(w);
                 ui.set_max_width(w);
@@ -154,7 +158,7 @@ pub fn show(app: &mut PhotoStoreApp, ctx: &egui::Context) {
             // padding around it and the gap above the hairline, but none of the controls below.
             let bar = egui::Rect::from_min_max(t.min - egui::vec2(7.0, 7.0), egui::pos2(ui.max_rect().right() + 7.0, t.bottom() + 4.0));
             drag = ui.interact(bar, id.with("title"), egui::Sense::drag()).drag_delta();
-            ui.add_space(4.0);
+            ui.add_space(if about_tabs { 8.0 } else { 4.0 });
             crate::widgets::hairline(ui);
             ui.add_space(8.0);
             match d.kind {
@@ -174,7 +178,7 @@ pub fn show(app: &mut PhotoStoreApp, ctx: &egui::Context) {
                     // tab is a dialog field, so automation can switch it with `ui.dialog.set`.
                     let tab = about_tab(&fields);
                     let mut chosen = tab;
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         for (key, label) in [("about", tl!("About")), ("contributors", tl!("Contributors")), ("models", tl!("Models"))] {
                             if crate::widgets::pill_tab(ui, label, tab == key).clicked() {
                                 chosen = key;
@@ -184,8 +188,13 @@ pub fn show(app: &mut PhotoStoreApp, ctx: &egui::Context) {
                     if chosen != tab {
                         fields.insert("tab".into(), json!(chosen));
                     }
-                    ui.add_space(8.0);
-                    about_tab_body(app, ui, chosen);
+                    ui.add_space(12.0);
+                    let room = (ctx.content_rect().height() - 174.0).max(85.0);
+                    egui::ScrollArea::vertical().id_salt(id.with("about-body")).max_height(room).show(ui, |ui| {
+                        about_tab_body(app, ui, chosen);
+                    });
+                    ui.add_space(12.0);
+                    crate::widgets::hairline(ui);
                 }
                 DialogKind::Command if crate::fill_ui::owns(&fields) => crate::fill_ui::body(app, ui, &mut fields),
                 DialogKind::Command if crate::update_ui::owns(&fields) => crate::update_ui::body(app, ctx, ui, &mut fields),
@@ -306,7 +315,7 @@ pub fn show(app: &mut PhotoStoreApp, ctx: &egui::Context) {
             ui.min_rect().expand(ui.spacing().menu_margin.sum().max_elem() + 2.0)
         });
         // The picker has a larger frame margin; include that whole frame in the canvas hit guard.
-        shown.push(if color_picker { modal.response.rect } else { modal.inner });
+        shown.push(if color_picker || about_tabs { modal.response.rect } else { modal.inner });
         // Pin once laid out at its real size (the first frame is an invisible sizing pass).
         if !sizing && (pinned.is_none() || drag != egui::Vec2::ZERO || crate::generative_fill_ui::owns(&fields)) {
             let screen = ctx.content_rect();
@@ -376,14 +385,15 @@ fn about_tab_body(app: &mut PhotoStoreApp, ui: &mut egui::Ui, tab: &str) {
         "contributors" => crate::credits::contributors_ui(app, ui),
         "models" => crate::credits::models_ui(ui),
         _ => {
-            ui.label(tl!("PhotoStore — an open-source, native image editor written in Rust."));
-            ui.label(crate::i18n::fmt(tl!("Version {version}"), &[("version", &photostore_engine::build_info::long_version())]));
-            ui.add_space(12.0);
             ui.vertical_centered(|ui| {
+                let (logo, _) = ui.allocate_exact_size(egui::Vec2::splat(84.0), egui::Sense::hover());
+                crate::brand::paint_icon(ui, logo);
+                ui.add_space(8.0);
+                ui.label(tl!("PhotoStore — an open-source, native image editor written in Rust."));
+                ui.weak(crate::i18n::fmt(tl!("Version {version}"), &[("version", &photostore_engine::build_info::long_version())]));
+                ui.add_space(12.0);
                 crate::links::link_row(app, ui);
             });
-            ui.add_space(10.0);
-            ui.weak("egui · wgpu · photostore-engine");
         }
     }
 }

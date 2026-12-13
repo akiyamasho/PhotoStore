@@ -110,7 +110,7 @@ fn render(app: &mut PhotoStoreApp) -> Result<Value, String> {
     let target = app.active_doc_id()?;
     let stem = app.session.active().map(|s| s.doc.name.rsplit_once('.').map_or(s.doc.name.as_str(), |(n, _)| n)).unwrap_or("Untitled");
     let suggested = format!("{stem}.mp4");
-    app.pick_save(&suggested, move |app, path| render_form(app, target, path))
+    app.pick_output_folder(&suggested, move |app, path| render_form(app, target, path))
 }
 
 pub fn owns(fields: &Map<String, Value>) -> bool {
@@ -169,13 +169,11 @@ pub fn body(ui: &mut egui::Ui, fields: &mut Map<String, Value>) {
         let stem = output_path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
         let dir = output_path.parent().unwrap_or_else(|| Path::new(""));
         ui.label(crate::i18n::fmt(tl!("Sequence output: {path}"), &[("path", &format!("{}/{}_<frame>.png", dir.display(), stem))]));
-        ui.weak(tl!("The save dialog cannot confirm replacement of numbered frames. Confirm below if they may be replaced."));
     } else {
         ui.label(crate::i18n::fmt(tl!("Actual output: {path}"), &[("path", &output)]));
-        ui.weak(tl!("Confirm replacement below, even if the save dialog asked to replace a file."));
     }
     let mut overwrite = fields.get("overwrite").and_then(Value::as_bool).unwrap_or(false);
-    ui.checkbox(&mut overwrite, if format == "png" { "Replace existing numbered frames at this destination" } else { "Replace existing file at this destination" });
+    ui.checkbox(&mut overwrite, if format == "png" { tl!("Replace existing numbered frames at this destination") } else { tl!("Replace existing file at this destination") });
     fields.insert("overwrite".into(), json!(overwrite));
 }
 
@@ -199,6 +197,7 @@ pub fn confirm(app: &mut PhotoStoreApp, fields: &Map<String, Value>) -> Result<V
     let end = end_value as u64;
     let raw_path = fields.get("path").and_then(Value::as_str).unwrap_or("").trim();
     if raw_path.is_empty() { return Err("output path is required".into()); }
+    if !cfg!(target_arch = "wasm32") && !Path::new(raw_path).is_absolute() { return Err("output path must be absolute".into()); }
     let path = normalized_path(raw_path, format);
     app.with_document(target, |app| {
         if let Some(timeline) = app.session.active().and_then(|s| s.doc.timeline.as_ref()) {

@@ -1,0 +1,7 @@
+# PhotoStore design reference
+
+Built-in GPT Image, 2026-12-13. Original PhotoStore implementation reference. No reference images. Reviewed for the folder-only picker and one explicit replacement control. The alternate numbered sequence in the mockup is illustrative. The shipped pattern uses PNG and the existing numbering convention. Render Video and Export Time-lapse remain separate forms.
+
+## Exact prompt
+
+A focused product design reference for PhotoStore's native dark Render Video and Export Time-lapse dialogs. Show two compact states of the existing export form. The first shows an editable Output path, a small Choose Folder… button, normal video options, and Export and Cancel. The indicated macOS folder picker selects a folder only and leaves the proposed filename in the app. The second shows the same form with the existing destination filename and one unchecked opt-in checkbox labeled exactly “Replace existing file at this destination”, with Export and Cancel. In a small annotation outside the UI explain that changing the path or output format clears the replacement choice. The numbered sequence case uses “Replace existing numbered frames at this destination” scoped to the displayed output pattern. Maintain the single explicit replacement approval in the export form. Show no new destructive default, no video-player icon, no thumbnails, no private artwork, no people, no third-party logos. Use legible dark neutral native controls, clear consistent spacing, and realistic window scale, synthetic paths only. This is an implementation design reference.
