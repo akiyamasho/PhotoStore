@@ -1,7 +1,5 @@
-//! The PhotoStore brand mark at the left of the title bar: the app icon,
-//! `assets/app-icon/`, see its README), where Photoshop shows its "Ps" tile. The PNG carries the
-//! icon's rounded corners; it is decoded once per context into a mipmapped texture, so it stays
-//! crisp at the title bar's size on any display scale.
+//! The PhotoStore app icon from `assets/app-icon/` appears at the left of the custom title bar.
+//! The PNG is decoded once per context into a mipmapped texture to keep the mark crisp at small sizes.
 
 use egui::{Color32, Context, Id, Rect, TextureHandle, TextureOptions, Ui, pos2};
 use photostore_codecs::{ChannelLayout, SampleType};
@@ -55,10 +53,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_icon_decodes_to_a_rounded_128_px_tile() {
+    fn the_icon_decodes_with_transparent_margins() {
         let img = decode();
         assert_eq!(img.size, [128, 128]);
-        // Rounded corners: the corner pixel is transparent, the centre opaque.
+        // The outer corner is transparent and the photographic print is opaque.
         assert_eq!(img.pixels[0].a(), 0);
         assert_eq!(img.pixels[64 * 128 + 64].a(), 255);
     }

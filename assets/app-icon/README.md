@@ -1,14 +1,13 @@
 # PhotoStore app icon
 
-A folded-corner **Ps** monogram: a navy rounded tile with a bright cyan PhotoStore mark and folded
-corner. The supplied PNG is the canonical generated artwork for the application icon.
+The mark shows two overlapping photographic prints. The front print frames a coral hill and a
+gold sun. The same icon appears in the application and distribution packages.
 
 ## Provenance
 
-Generated from the prompt in `photostore-icon-prompt.txt`; `photostore-1024.png` is the canonical
-source bitmap. The SVG wrappers embed that bitmap as a data URI so they work from every packaging
-working directory. License and provenance are recorded in `LICENSE.txt`; no upstream marks or
-third-party logo assets are used.
+The canonical source bitmap, `photostore-1024.png`, was resized from the approved GPT Image design.
+The SVG wrappers embed that bitmap for use from any packaging directory. See the [design and
+provenance](../../docs/design/2026-12-13/photo-print-brand/prompt.md) and the [asset license](LICENSE.txt).
 
 ## Files
 
@@ -28,5 +27,5 @@ details and tests the `.ico` sizes and the WiX icon references.
 ## Regenerate
 
 Run `packaging/icons.sh` after replacing the canonical source bitmap. It rewrites the self-contained
-SVG wrappers, uses installed `resvg` for raster derivatives, Python's standard library for ICO,
+SVG wrappers, uses `resvg` or `rsvg-convert` for raster derivatives, Python's standard library for ICO,
 and `iconutil` when available for ICNS. Committed derived formats remain usable without regeneration.

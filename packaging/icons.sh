@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regenerate every app icon from assets/app-icon/photostore-1024.png (the canonical master).
 #
-# Needs only installed resvg and Python 3; iconutil is optional for .icns on macOS. The outputs
+# Needs resvg or rsvg-convert and Python 3; iconutil is optional for .icns on macOS. The outputs
 # are committed, so packaging never needs these tools.
 #
 #   packaging/icons.sh
@@ -12,8 +12,15 @@ SOURCE="$DIR/photostore-1024.png"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-command -v resvg >/dev/null || { echo "error: resvg not found on PATH" >&2; exit 1; }
 command -v python3 >/dev/null || { echo "error: python3 not found on PATH" >&2; exit 1; }
+if command -v resvg >/dev/null; then
+  render() { resvg -w "$2" -h "$2" "$1" "$3" </dev/null; }
+elif command -v rsvg-convert >/dev/null; then
+  render() { rsvg-convert -w "$2" -h "$2" -o "$3" "$1"; }
+else
+  echo "error: resvg or rsvg-convert is required" >&2
+  exit 1
+fi
 
 # The PNG is authoritative. Rebuild both self-contained SVG wrappers before rendering so a
 # changed source PNG can never be overwritten by an older embedded SVG.
@@ -24,8 +31,6 @@ svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewB
 for name in sys.argv[2:]:
     pathlib.Path(name).write_text(svg, encoding="utf-8")
 PY
-
-render() { resvg -w "$2" -h "$2" "$1" "$3" </dev/null; }
 
 # Linux hicolor theme.
 for s in 16 24 32 48 64 128 256 512; do

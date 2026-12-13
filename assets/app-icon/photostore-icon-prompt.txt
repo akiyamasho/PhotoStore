@@ -1,13 +1,1 @@
-Use case: logo-brand
-Asset type: square macOS app icon for a photo storage and management app
-Primary request: Create a polished minimal app icon for “PhotoStore,” inspired by the visual clarity of a professional photo editing app icon with a distinct twist. Use a deep navy rounded-square tile with a luminous cyan “Ps” monogram (capital P, lowercase s) centered prominently. Add a subtle folded corner or cyan offset edge to give the mark its own identity while remaining simple and readable at small sizes.
-Scene/backdrop: transparent outside the rounded-square tile
-Subject: deep navy rounded-square app tile with a cyan Ps monogram and restrained folded-corner detail
-Style/medium: clean flat polished raster graphic, crisp geometric letterforms, premium macOS icon design
-Composition/framing: centered square icon, generous margins, monogram dominant, balanced optical alignment, no surrounding objects
-Lighting/mood: subtle luminous cyan edge glow, refined and modern, high contrast
-Color palette: deep navy background, bright luminous cyan accents, restrained tonal variation
-Materials/textures: smooth clean surfaces, no grain, no photorealism
-Text (verbatim): "Ps"
-Constraints: exactly one icon, transparent outside the tile, preserve a clean silhouette, readable at small size
-Avoid: any other text, words, slogan, watermark, camera symbol, extra objects, gradients that obscure the lettering, overly 3D treatment, copied Adobe branding or logo
+Create the final original PhotoStore photo-editor logo as a single transparent 1024×1024 square production application icon. Its instantly clear motif is two overlapping photographic prints, with the front print holding a bold, simple abstract landscape made from one curved hill and one round sun. Use a wide upright rectangular photo silhouette with moderately rounded corners, and a second offset rectangular sheet behind it rotated about 13 degrees, just enough to show a visible upper and side edge. The main front card is dark ink plum nearly black, with a strong cream interior keyline, a muted coral hill, and a warm mustard sun. The rear sheet is opaque burnt orange. Broad confident strokes and an optical center, distinctive print-shop editorial identity. Flat vector-style shapes with sharp clean boundaries and an alpha background beyond the silhouette. Entire emblem fills about 83% of the square. Deliberately legible at 16 pixels, strong dark/light contrast, crisp monochromatic-space equivalent. No play button, no triangle, no film perforations, no video controls or video equipment, no camera lens, no text or monogram, no Adobe or Photoshop styling, no blue, no shadows or reflections or gradients, no surrounding app tile, no logo presentation board, no other objects. Exactly one production symbol.

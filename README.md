@@ -1,94 +1,69 @@
-# PhotoStore
+<p align="center">
+  <img src="assets/app-icon/hicolor/128x128/apps/ai.photostore.app.png" width="112" height="112" alt="PhotoStore logo showing two overlapping photographic prints">
+</p>
 
-PhotoStore is a Rust-native image editor maintained as a personal fork of PhotoCraft. It is an independent project; no upstream sync relationship is configured.
+<h1 align="center">PhotoStore</h1>
 
-![Rust 1.95+](https://img.shields.io/badge/Rust-1.95%2B-b7410e?style=flat-square&logo=rust)
-![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-2f7bf5?style=flat-square)
-![License](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-3a3a3a?style=flat-square)
+PhotoStore is a Rust-native photo and image editor with an integrated video timeline and pen tablet support. Built on [PhotoCraft](https://github.com/storytold/photocraft), it extends the original editor with video editing, drawing time-lapse, and Notebook View for layered PSDs. The PhotoStore maintainer has tested tablet input on a Wacom Cintiq 24.
 
-## Install
+## Custom features
 
-[Download PhotoStore 0.21.12 for Apple Silicon](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.21.12) · [Release notes](docs/releases/0.21.12.md)
+### Video editing
 
-Use **Help → Check for Updates…** to check stable releases with your existing GitHub CLI authentication. The macOS app and CLI use the persistent local PhotoStore signing certificate. See [in-app updates](docs/app-updates.md).
+Mix video, still images, and audio in one timeline. Trim, reorder, and snap clips, animate layer properties with keyframes, then render from the original footage. You can also copy a pixel selection directly from the video frame at the playhead. [Timeline controls](docs/releases/0.21.10.md) · [Clip snapping](docs/releases/0.21.11.md)
 
-To install from source, use Rust stable 1.95+.
+### Drawing time-lapse
+
+Enable **Record canvas actions** when creating a document. PhotoStore captures committed artwork edits so you can replay, export, or clear the recording from **Actions → Video**. The clip below shows a storyboard taking shape at 2× speed. [Recording guide](docs/action-recording.md)
+
+![Looping drawing time-lapse showing a handwritten plan turn into a three-panel storyboard](docs/media/timelapse-demo.gif)
+
+### Notebook View
+
+Open a layered PSD and choose **View → Notebook** to work through it one page at a time. Each top-level layer or group becomes a page. The **Pages** dialog lets you find and reorder pages while retaining the editable PSD layer structure. [Notebook View screenshots and release notes](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.21.1)
+
+### Generative Fill
+
+Select an area and choose **Edit → Generative Fill…** to generate a change on a separate undoable layer. Configure Local Codex or a custom provider in **Preferences → Generative Fill**. [Setup and adapter guide](docs/generative-fill.md)
+
+## Install and run
+
+[Download PhotoStore 0.21.13 for Apple Silicon](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.21.13) · [Release notes](docs/releases/0.21.13.md)
+
+The macOS app and CLI use PhotoStore's local release signing certificate. From the app, choose **Help → Check for Updates…** to check for stable releases using your authenticated GitHub CLI. [In-app update setup](docs/app-updates.md)
+
+To build and run from source, use Rust stable 1.95 or newer and run these commands from the repository root.
+
+```sh
+CARGO_BUILD_JOBS=1 cargo build --release --locked -p photostore -p photostore-cli
+./target/release/photostore
+./target/release/photostore-cli --help
+```
+
+To install the binaries into Cargo's bin directory, use:
 
 ```sh
 CARGO_BUILD_JOBS=1 cargo install --path apps/photostore --bin photostore --locked
 CARGO_BUILD_JOBS=1 cargo install --path apps/photostore-cli --bin photostore-cli --locked
 ```
 
-## Build and run
+## Contribute
+
+Start with the repository's root [AGENTS.md](AGENTS.md) for architecture, design, validation, and release rules. See the [contributor guide](docs/contributing.md), [development setup](docs/development.md), and [release procedure](docs/releasing.md).
+
+- Report a problem with the steps to reproduce it, the expected and actual behavior, and your PhotoStore version and OS. For pen or tablet issues, include the device and driver version if available. [PhotoStore issues](https://github.com/akiyamasho/PhotoStore/issues)
+- Keep original authorship and license notices when modifying assets or code inherited from PhotoCraft. [NOTICE](NOTICE) · [Attribution](ATTRIBUTION.md) · [MIT](LICENSE-MIT) · [Apache-2.0](LICENSE-APACHE)
+
+### Set up Codex
+
+Open your PhotoStore checkout as the Codex project. Start the session from the repository root so Codex can load the checked-in [AGENTS.md](AGENTS.md). [Codex project instructions](https://learn.chatgpt.com/docs/agent-configuration/agents-md)
+
+To make the two PhotoStore workflows available in that checkout, copy their folders into the project skills directory. The command preserves any existing local skill files. Start a new session and use the skill picker or the skill name in your request. [Codex skills](https://learn.chatgpt.com/docs/build-skills)
 
 ```sh
-CARGO_BUILD_JOBS=1 cargo build --release -p photostore -p photostore-cli
-./target/release/photostore
-./target/release/photostore-cli --help
+mkdir -p .agents/skills
+cp -Rn docs/agent-skills/. .agents/skills/
 ```
 
-## Video Timeline
-
-Turn on **Snapping** in the timeline toolbar. Drag a video or still clip horizontally in its row, or drag either trim handle. A turquoise line shows when an edge aligns with a clip start or end above or below. Turn snapping off for free positioning. Zoom in to make finer adjustments.
-
-| Action | macOS controls |
-| --- | --- |
-| Zoom in or out | Use the slider, ⌘+ or ⌘− over the timeline |
-| Zoom around the pointer | Hold ⌘ and turn the MX Master thumb wheel over the tracks |
-| Scroll horizontally | Hold ⇧ and turn the wheel |
-| Show the whole timeline | Click **Fit** or press ⇧Z |
-| Create a Video Group | Drag onto another row. Drop on the left half to insert before or the right half to insert after |
-| Extend the timeline | Move a clip beyond the end or increase **Duration (frames)** |
-| Remove unused time | Click **Fit timeline to content** |
-
-See the [timeline controls release notes](docs/releases/0.21.10.md) and [cropped export and layer clip notes](docs/releases/0.21.9.md) for details and verification limits.
-
-## Notebook View
-
-**Notebook View** treats each top-level PSD layer or group as a page, in the same top-to-bottom order as the Layers panel. A group and its children appear together. Choose **Pages…** to find a page by name or number, or move it up or down. Reordering changes the actual layer stack and supports Undo. Choose **Layers** to see the full composite again.
-
-![Notebook View showing the Cup study group as page two of four](docs/screenshots/0.21.1/notebook-view.webp)
-
-| Notebook shortcut on macOS | Action |
-| --- | --- |
-| ⌘K | Open Pages and focus page search |
-| ⌘⇧X | Previous page |
-| ⌘⇧C | Next page |
-
-![Pages dialog showing four pages with thumbnails, search and reorder controls](docs/screenshots/0.21.1/notebook-pages.webp)
-
-[Notebook View release notes](docs/releases/0.21.1.md)
-
-## Generative Fill
-
-Select an area, choose **Edit → Generative Fill…**, enter a prompt, and choose **Generate**.
-The full image provides context. Results arrive on an undoable layer, clipped to the selection
-and matched to surrounding colors and lighting.
-
-![Simple Generative Fill prompt](docs/screenshots/0.17.1/generative-fill-dialog.png)
-
-Configure Local Codex or a custom provider in **Preferences → Generative Fill**. If local setup
-is incomplete, **Open Settings** takes you directly there and keeps your prompt.
-
-![Generative Fill settings](docs/screenshots/0.17.1/generative-fill-settings.png)
-
-![Context-matched Codex sailboat](docs/screenshots/0.17.1/generative-fill-result.png)
-
-See [setup and adapter contract](docs/generative-fill.md) and [capture evidence](docs/screenshots/0.17.1/evidence.md).
-Initial scope: sRGB RGB documents up to 25 million pixels, with 8-bit PNG provider interchange.
-
-## Historical preview screenshots
-
-These 0.16.1 preview captures show a Lasso-selected pixel layer resized freely and then resized inward with Shift constraining its current aspect ratio. They remain historical preview evidence, not 0.16.2 release evidence. See the [0.16.1 release notes](docs/releases/0.16.1.md) and [capture evidence](docs/screenshots/0.16.1/evidence.md).
-
-![Lasso selection resized freely](docs/screenshots/0.16.1/lasso-free-resize.png)
-
-![Lasso selection resized inward with Shift constraining its aspect ratio](docs/screenshots/0.16.1/lasso-shift-resize.png)
-
-Earlier 0.16.0 development-preview captures show raster and video Position/Opacity tracks. See the [capture evidence](docs/screenshots/0.16.0/evidence.md) and [v0.16.0 release](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.16.0).
-
-![Raster Position and Opacity tracks](docs/screenshots/0.16.0/raster-position-opacity.webp)
-
-![Video Position and Opacity tracks](docs/screenshots/0.16.0/video-position-opacity.webp)
-
-Historical captures remain linked with their original provenance: [0.14.0 close and timeline evidence](docs/screenshots/0.14.0/evidence.md) and [0.13.1 toolbar/shortcut evidence](docs/screenshots/0.13.1/evidence.md).
+- [`$photostore-bug-report`](docs/agent-skills/photostore-bug-report/SKILL.md) checks for duplicates and files an authorized GitHub issue with reproduction details and a design handoff when needed.
+- [`$photostore-bugfix`](docs/agent-skills/photostore-bugfix/SKILL.md) takes a known issue through the fix and follows the repository's release procedure when release delivery is in scope.

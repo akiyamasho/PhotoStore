@@ -1,0 +1,9 @@
+# PhotoStore photo-print mark
+
+Generated on 2026-12-13 with the built-in GPT Image tool using text only and a transparent background. The artwork is original to PhotoStore. The accepted design shows two overlapping photographic prints. A cream border, coral hill, and yellow sun identify the front print. The earlier play-symbol draft was discarded after feedback.
+
+The full generated image is `design.png`. The app uses a 1024-pixel render as its canonical source. Near-opaque pixels were made opaque for the system icon while preserving the transparent margin and edge antialiasing.
+
+## Exact prompt
+
+Create the final original PhotoStore photo-editor logo as a single transparent 1024×1024 square production application icon. Its instantly clear motif is two overlapping photographic prints, with the front print holding a bold, simple abstract landscape made from one curved hill and one round sun. Use a wide upright rectangular photo silhouette with moderately rounded corners, and a second offset rectangular sheet behind it rotated about 13 degrees, just enough to show a visible upper and side edge. The main front card is dark ink plum nearly black, with a strong cream interior keyline, a muted coral hill, and a warm mustard sun. The rear sheet is opaque burnt orange. Broad confident strokes and an optical center, distinctive print-shop editorial identity. Flat vector-style shapes with sharp clean boundaries and an alpha background beyond the silhouette. Entire emblem fills about 83% of the square. Deliberately legible at 16 pixels, strong dark/light contrast, crisp monochromatic-space equivalent. No play button, no triangle, no film perforations, no video controls or video equipment, no camera lens, no text or monogram, no Adobe or Photoshop styling, no blue, no shadows or reflections or gradients, no surrounding app tile, no logo presentation board, no other objects. Exactly one production symbol.
