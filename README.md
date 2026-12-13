@@ -59,35 +59,6 @@ See the [timeline controls release notes](docs/releases/0.21.10.md) and [cropped
 
 [Notebook View release notes](docs/releases/0.21.1.md)
 
-## Earlier releases
-
-**File → Save** and **⌘S** also update eligible single-layer JPEG and PNG files in place. [Image save details](docs/releases/0.20.9.md).
-
-The [0.20.8 timeline release](docs/releases/0.20.8.md) describes the retained preview and clip
-editing workflows and their verification limits.
-
-The [0.20.4 layer/audio fixes](docs/releases/0.20.4.md) and prior layer/input workflows remain.
-Native display scanout, audio-device and pan/Cintiq acceptance remain manual. Measurements must
-identify resolution, source count, hardware, scope and cold/warm behavior; no blanket CapCut parity
-or unlimited-source claim follows from a benchmark.
-
-The [0.20.2 performance/cadence release](docs/releases/0.20.2.md) retains persistent decoding,
-shared COW frames/banks, complete fixture cadence and adaptive derived media. Fixed 64 MiB timeline
-authoring thresholds use configured Memory Usage with background cancellation and atomic undo.
-Core preparation benchmarks are separate from native displayed FPS. Native v3 archives retain
-editable layers, Smart Objects and timeline data; older readers may ignore newer optional playback
-intent. HDR conversion and full Photoshop/CapCut parity remain unsupported/unverified; distinct
-codec, recording-archive, Smart-transform and configurable load quotas remain documented.
-
-The previous [0.20.0 release](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.20.0) added
-source identity/relinking, rational project rates, optional proxies, sample-clocked native audio,
-affine Smart animation and original-source exports.
-The prior [0.19.0 release](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.19.0) includes
-rename text clipboard support, 1 px brush decrease, drawing, cursor and PSD timelapse fixes.
-
-The previous [0.18.3 release](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.18.3) added the
-selection-scoped Generative Fill context bar, retained in this release.
-
 ## Generative Fill
 
 Select an area, choose **Edit → Generative Fill…**, enter a prompt, and choose **Generate**.
