@@ -1,0 +1,6 @@
+{"id":"layer.videoLayers.newVideoLayerFromFile","params":{"path":"establishing.mp4","createTimeline":false},"as":"wide"}
+{"id":"layer.videoLayers.newVideoLayerFromFile","params":{"path":"detail.mp4","createTimeline":false},"as":"close"}
+{"id":"agent.sequence","params":{"fps":24,"clips":[{"layer":{"$ref":"wide.layer"},"frames":36,"sourceInSeconds":0.25},{"layer":{"$ref":"close.layer"},"frames":36,"sourceInSeconds":0.125}]}}
+{"id":"agent.clips"}
+{"id":"timeline.setFrame","params":{"frame":36}}
+{"id":"file.export.renderVideo","params":{"path":"cut.mp4","format":"mp4","start":0,"end":71}}

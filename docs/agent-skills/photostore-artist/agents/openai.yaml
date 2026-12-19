@@ -1,0 +1,4 @@
+interface:
+  display_name: "PhotoStore Artist"
+  short_description: "Draw, animate and cut video in PhotoStore"
+  default_prompt: "Use $photostore-artist to draw a layered ocean scene and export its time-lapse."

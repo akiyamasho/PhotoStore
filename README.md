@@ -10,9 +10,24 @@ PhotoStore is a Rust-native photo and image editor with an integrated video time
 
 ### Draw and edit with Codex or Claude Code
 
-Ask your agent to run `photostore-cli skill`, then read the topic it needs. Use a local plan for a repeatable drawing or edit. Connect through MCP to work in a project folder or on an open document. [Connect an agent](docs/agents/guide.md) · [Run a plan](docs/agents/plans.md) · [Inspect notes and selections](docs/agents/context.md)
+Install the CLI from the [release](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.22.0) on your PATH. Then paste this into Codex or Claude Code in a folder where you want to create artwork.
+
+> Run `photostore-cli skill`, then read the drawing, plans and timelapse topics. Draw a breaking wave at sunset on a new canvas, starting with a pressure sketch. Put the ink, water and spray on separate editable layers. Record the canvas edits and save a .pcraft project, a PNG preview and a replay. Use new file names.
+
+[Connect to an open document or a scoped MCP session](docs/agents/guide.md) · [Run a local plan](docs/agents/plans.md) · [Inspect notes and selections](docs/agents/context.md) · [Feature comparison](docs/research/2026-12-19-agent-workflows.md)
+
+| Breakwater · 44 recorded canvas states | Impact · 21 drawings over 45 frames |
+| --- | --- |
+| ![Pressure sketch turning into a layered ocean scene](docs/media/agents-0.22.0/breakwater.gif) | ![A meteor accelerates and bursts over a moonlit ridge](docs/media/agents-0.22.0/impact.gif) |
+| [Speedpaint plan](examples/agents/breakwater.jsonl) · Opt-in recording | [Exposure plan](examples/agents/impact.jsonl) · 24 fps timeline |
+
+The [example plans](examples/agents/README.md) are editable JSON Lines. Run one command per plan. Each pass can draw many marks, use layer IDs returned by earlier steps, and leave the project ready for manual changes.
 
 [Draw editable paths](docs/agents/drawing.md) · [Time a sakuga sequence](docs/agents/sakuga.md) · [Cut video](docs/agents/video.md) · [Export a speedpaint](docs/agents/timelapse.md)
+
+The [two-shot cut](examples/agents/cut.jsonl) uses these examples as linked movies. PhotoStore trims each to 36 frames. The strip shows frames 30, 36 and 54 of the [rendered MP4](docs/media/agents-0.22.0/cut.mp4). [How the examples were made](docs/media/agents-0.22.0/README.md)
+
+![Three frames across the cut from the wave to the meteor](docs/media/agents-0.22.0/cut.png)
 
 ### Video editing
 
@@ -66,11 +81,25 @@ Start with the repository's root [AGENTS.md](AGENTS.md) for architecture, design
 - Report a problem with the steps to reproduce it, the expected and actual behavior, and your PhotoStore version and OS. For pen or tablet issues, include the device and driver version if available. [PhotoStore issues](https://github.com/akiyamasho/PhotoStore/issues)
 - Keep original authorship and license notices when modifying assets or code inherited from PhotoCraft. [NOTICE](NOTICE) · [Attribution](ATTRIBUTION.md) · [MIT](LICENSE-MIT) · [Apache-2.0](LICENSE-APACHE)
 
-### Set up Codex
+### Optional artist skill for Codex and Claude Code
+
+The [PhotoStore Artist skill](docs/agent-skills/photostore-artist/SKILL.md) works with the installed CLI or an existing MCP connection. To make it discoverable in this project, copy it into the project folder for the client you use. These commands keep existing files. Start a new client session afterward.
+
+```sh
+# Codex
+mkdir -p .agents/skills
+cp -Rn docs/agent-skills/photostore-artist .agents/skills/
+
+# Claude Code
+mkdir -p .claude/skills
+cp -Rn docs/agent-skills/photostore-artist .claude/skills/
+```
+
+### Set up Codex for development
 
 Open your PhotoStore checkout as the Codex project. Start the session from the repository root so Codex can load the checked-in [AGENTS.md](AGENTS.md). [Codex project instructions](https://learn.chatgpt.com/docs/agent-configuration/agents-md)
 
-To make the two PhotoStore workflows available in that checkout, copy their folders into the project skills directory. The command preserves any existing local skill files. Start a new session and use the skill picker or the skill name in your request. [Codex skills](https://learn.chatgpt.com/docs/build-skills)
+To make the PhotoStore workflows available in that checkout, copy their folders into the project skills directory. The command preserves any existing local skill files. Start a new session and use the skill picker or the skill name in your request. [Codex skills](https://learn.chatgpt.com/docs/build-skills)
 
 ```sh
 mkdir -p .agents/skills
