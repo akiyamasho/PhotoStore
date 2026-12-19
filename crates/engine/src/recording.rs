@@ -246,10 +246,55 @@ fn status(s: &mut Session, _: &Value) -> Result<Value> {
 
 fn export(s: &mut Session, p: &Value) -> Result<Value> { crate::recording_export::export(s, p) }
 
+/// Export recorded images through a caller-provided, scoped output capability.
+pub fn export_frames_with(s: &Session, p: &Value, mut write: impl FnMut(&str, &[u8]) -> Result<()>) -> Result<Value> {
+    let cmd = "recording.exportFrames";
+    let doc = &s.active().ok_or(EngineError::NoDocument)?.doc;
+    let r = doc.recording.as_ref().ok_or_else(|| bad(cmd, "recording is unavailable"))?;
+    let number = |key: &str, default: usize| -> Result<usize> {
+        match p.get(key) { None => Ok(default), Some(v) => v.as_u64().and_then(|n| usize::try_from(n).ok()).filter(|n| *n > 0).ok_or_else(|| bad(cmd, format!("`{key}` must be a positive integer"))) }
+    };
+    let stride = number("stride", 1)?;
+    let limit = number("maxFrames", MAX_FRAMES)?;
+    // Sample across the full recording so a short replay still contains the finished art.
+    let last = r.frames.len().saturating_sub(1);
+    let mut indices: Vec<usize> = (0..r.frames.len()).step_by(stride).collect();
+    if !indices.is_empty() && indices.last() != Some(&last) { indices.push(last); }
+    if indices.len() > limit {
+        indices = if limit == 1 { vec![last] } else {
+            (0..limit).map(|i| indices[((i as u64 * (indices.len() - 1) as u64) / (limit - 1) as u64) as usize]).collect()
+        };
+    }
+    if indices.is_empty() { return Err(bad(cmd, "recording has no frames")); }
+    for (out, index) in indices.iter().enumerate() {
+        // Validate untrusted persisted frames and their dimensions before exporting original bytes.
+        recording_frame_image(doc, *index)?;
+        let bytes = &r.frames[*index].image;
+        let ext = if bytes.starts_with(b"\x89PNG\r\n\x1a\n") { "png" } else { "jpg" };
+        write(&format!("frame_{:06}.{ext}", out + 1), bytes)?;
+    }
+    Ok(json!({"frames": indices.len(), "sourceFrames": r.frames.len(), "stride": stride}))
+}
+
+fn export_frames(s: &mut Session, p: &Value) -> Result<Value> {
+    use std::io::Write;
+    let dir = p.get("dir").and_then(Value::as_str).filter(|s| !s.is_empty()).ok_or_else(|| bad("recording.exportFrames", "`dir` is required"))?;
+    let mut owned = Vec::new();
+    let result = export_frames_with(s, p, |name, bytes| {
+        let path = std::path::Path::new(dir).join(name);
+        let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(&path).map_err(|e| EngineError::Other(format!("frame export: {e}")))?;
+        owned.push(path);
+        file.write_all(bytes).map_err(|e| EngineError::Other(format!("frame export: {e}")))
+    });
+    if result.is_err() { for path in owned { let _ = std::fs::remove_file(path); } }
+    result
+}
+
 pub(crate) fn specs() -> Vec<CommandSpec> {
     vec![
         CommandSpec { id: "recording.setEnabled", label: "Enable Recording", menu: &[], shortcut: None, params: r#"{"enabled":bool}"#, enabled: has_doc, run: set_enabled, journal: false },
         CommandSpec { id: "recording.purge", label: "Purge Recording", menu: &[], shortcut: None, params: "{}", enabled: has_doc, run: purge, journal: false },
+        CommandSpec { id: "recording.exportFrames", label: "Export Recording Frames", menu: &[], shortcut: None, params: r#"{"dir":str,"stride":int?,"maxFrames":int?}"#, enabled: has_doc, run: export_frames, journal: false },
         CommandSpec { id: "recording.export", label: "Export Recording", menu: &[], shortcut: None, params: r#"{"path":str,"mode":"full|30seconds","overwrite":bool=false}"#, enabled: has_doc, run: export, journal: false },
         CommandSpec { id: "recording.setPrivate", label: "Set Recording Privacy", menu: &[], shortcut: None, params: r#"{"layer":id?,"private":bool}"#, enabled: has_doc, run: set_private, journal: true },
         CommandSpec { id: "recording.status", label: "Recording Status", menu: &[], shortcut: None, params: "{}", enabled: has_doc, run: status, journal: false },

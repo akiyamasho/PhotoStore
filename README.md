@@ -8,6 +8,12 @@ PhotoStore is a Rust-native photo and image editor with an integrated video time
 
 ## Custom features
 
+### Draw and edit with Codex or Claude Code
+
+Ask your agent to run `photostore-cli skill`, then read the topic it needs. Use a local plan for a repeatable drawing or edit. Connect through MCP to work in a project folder or on an open document. [Connect an agent](docs/agents/guide.md) · [Run a plan](docs/agents/plans.md) · [Inspect notes and selections](docs/agents/context.md)
+
+[Draw editable paths](docs/agents/drawing.md) · [Time a sakuga sequence](docs/agents/sakuga.md) · [Cut video](docs/agents/video.md) · [Export a speedpaint](docs/agents/timelapse.md)
+
 ### Video editing
 
 Mix video, still images, and audio in one timeline. Trim, reorder, and snap clips, animate layer properties with keyframes, then render from the original footage. You can also copy a pixel selection directly from the video frame at the playhead. [Timeline controls](docs/releases/0.21.10.md) · [Clip snapping](docs/releases/0.21.11.md)
@@ -34,7 +40,7 @@ Select an area and choose **Edit → Generative Fill…** to generate a change o
 
 ## Install and run
 
-[Download PhotoStore 0.21.15 for Apple Silicon](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.21.15) · [Release notes](docs/releases/0.21.15.md)
+[Download PhotoStore 0.22.0 for Apple Silicon](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.22.0) · [Release notes](docs/releases/0.22.0.md)
 
 The macOS app and CLI use PhotoStore's local release signing certificate. From the app, choose **Help → Check for Updates…** to check for stable releases using your authenticated GitHub CLI. [In-app update setup](docs/app-updates.md)
 

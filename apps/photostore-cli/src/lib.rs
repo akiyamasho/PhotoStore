@@ -10,12 +10,19 @@ use photostore_automation::{AuthorizedWorkspace, Headless, PhotoStoreMcp, files,
 use photostore_io::ExportOptions;
 use serde_json::{Value, json};
 
+mod apply;
 mod playback_bench;
+mod skill;
 
 pub const USAGE: &str = "\
 photostore-cli: headless PhotoStore
 
 USAGE:
+  photostore-cli skill [guide|plans|context|drawing|pixel|sakuga|video|timelapse]
+      Print an agent guide for Codex, Claude Code or another command-line client.
+  photostore-cli apply (<file> | --new <json>) --plan <file|-> [--out <file>] [--preview <file.png>]
+      [--max-side <pixels>] [--verbose] [--overwrite]
+      Execute a trusted JSON array or JSON Lines plan. Use - for stdin. See skill plans.
   photostore-cli convert <in> <out> [--format <ext>] [--quality <1-100>] [--tiff-layers]
       Convert between formats (.pcraft, .psd, .png, .jpg, .tif, .webp, .exr, …).
       TIFF output is flat unless --tiff-layers keeps the layers (Photoshop layer data).
@@ -65,6 +72,13 @@ struct Subcommand {
 }
 
 const SUBCOMMANDS: &[Subcommand] = &[
+    Subcommand { name: "skill", values: &[], bare: &[], run: skill::run },
+    Subcommand {
+        name: "apply",
+        values: &["--new", "--plan", "--out", "--preview", "--max-side"],
+        bare: &["--overwrite", "--verbose"],
+        run: apply::run,
+    },
     Subcommand { name: "convert", values: &["--format", "--quality"], bare: &["--tiff-layers"], run: convert },
     Subcommand { name: "info", values: &[], bare: &["--compact"], run: |a, out, _| info(a, out) },
     Subcommand { name: "run", values: &["--new", "--cmd", "--params", "--out", "--format", "--quality"], bare: &["--tiff-layers"], run: run_cmds },

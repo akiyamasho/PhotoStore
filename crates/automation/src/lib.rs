@@ -19,6 +19,7 @@
 pub mod bridge;
 pub mod budgets;
 pub mod files;
+pub mod guide;
 pub mod headless;
 pub mod rpc;
 pub mod security;

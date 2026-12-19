@@ -6,7 +6,8 @@ use rmcp::service::RequestContext;
 
 const DOCUMENT: &str = "photostore://document";
 const COMMANDS: &str = "photostore://commands";
-const INSTRUCTIONS: &str = "PhotoStore image editor. Start with doc_new/doc_open, discover ids and parameter docs with command_list, edit with command_run or command_batch (one history step per command). Inspect with doc_inspect and render_preview; doc_save writes native .pcraft or exports by extension. File paths are relative to the read/write roots granted at launch. ui_inspect/ui_screenshot and other ui_* tools require bridge mode. Read photostore://document and photostore://commands for live JSON state.";
+const SKILL: &str = "photostore://skill";
+const INSTRUCTIONS: &str = "PhotoStore image editor. Start with doc_new/doc_open, discover ids and parameter docs with command_list, edit with command_run or command_batch (batches can leave earlier edits in History). Inspect with doc_inspect and render_preview; doc_save writes native .pcraft or exports by extension. File paths are relative to the read/write roots granted at launch. ui_inspect/ui_screenshot and other ui_* tools require bridge mode. Read photostore://skill for the agent guide, and photostore://document and photostore://commands for live JSON state.";
 
 fn annotated(mut tool: Tool) -> Tool {
     let words = tool.name.replace('_', " ");
@@ -61,13 +62,33 @@ impl ServerHandler for PhotoStoreMcp {
     }
 
     async fn list_resources(&self, _: Option<PaginatedRequestParams>, _: RequestContext<RoleServer>) -> Result<ListResourcesResult, McpError> {
-        serde_json::from_value(json!({"resultType":"complete", "ttlMs":600000, "cacheScope":"private", "resources":[
-            {"uri":DOCUMENT, "name":"document", "title":"Active document", "mimeType":"application/json", "description":"Live doc_inspect state, or an empty session."},
-            {"uri":COMMANDS, "name":"commands", "title":"Command catalog", "mimeType":"application/json", "description":"Live command_list including enabled state."}
-        ]})).map_err(|e| McpError::internal_error(e.to_string(), None))
+        let mut resources = vec![
+            json!(
+            {"uri":DOCUMENT, "name":"document", "title":"Active document", "mimeType":"application/json", "description":"Live doc_inspect state, or an empty session."}),
+            json!(
+            {"uri":COMMANDS, "name":"commands", "title":"Command catalog", "mimeType":"application/json", "description":"Live command_list including enabled state."}),
+            json!(
+            {"uri":SKILL, "name":"skill", "title":"Agent guide", "mimeType":"text/markdown", "description":"PhotoStore agent setup and workflow guide."}),
+        ];
+        for topic in ["plans", "context", "drawing", "pixel", "sakuga", "video", "timelapse"] {
+            resources.push(json!({"uri":format!("{SKILL}/{topic}"),"name":topic,"title":format!("PhotoStore {topic}"),"mimeType":"text/markdown"}));
+        }
+        serde_json::from_value(json!({"resultType":"complete","ttlMs":600000,"cacheScope":"private","resources":resources}))
+            .map_err(|e| McpError::internal_error(e.to_string(), None))
     }
 
     async fn read_resource(&self, request: ReadResourceRequestParams, _: RequestContext<RoleServer>) -> Result<ReadResourceResponse, McpError> {
+        let topic = match request.uri.as_str() {
+            SKILL => Some("guide"),
+            uri => uri.strip_prefix("photostore://skill/"),
+        };
+        if let Some(text) = topic.and_then(crate::guide::topic) {
+            let result: ReadResourceResult = serde_json::from_value(json!({"resultType":"complete", "ttlMs":600000, "cacheScope":"private", "contents":[
+                {"uri":request.uri, "mimeType":"text/markdown", "text":text}
+            ]}))
+            .map_err(|e| McpError::internal_error(e.to_string(), None))?;
+            return Ok(result.into());
+        }
         let result = match request.uri.as_str() {
             DOCUMENT => self.doc_inspect(Parameters(DocIndex::default())).await?,
             COMMANDS => self.command_list(Parameters(ListParams::default())).await?,

@@ -1,0 +1,5 @@
+# Pixel work
+
+Inspect the document and revision with `agent.context` through MCP `command_run`. Use `command_list` to discover current drawing and pixel command parameters. Make edits on separate layers when possible, preserve the editable `.pcraft` document, and preview at an appropriate scale before exporting a separate image. For drawing primitives and plan examples, see `photostore-cli skill drawing` and `photostore-cli skill plans`. Report unsupported formats or operations instead of silently flattening work.
+
+For a 32 × 32 transparent sprite, choose a short palette, block the silhouette first, and use whole-pixel rectangles for exact edges. A one-pixel rectangle at (7, 11) uses `shape.create` with `{"kind":"rect","rect":[7,11,1,1],"fill":"#ffc46a"}`. Merge adjacent cells of one color into horizontal runs by increasing the width, or group multiple closed rectangles in one `agent.draw` path. Keep each pose on its own top-level group for `agent.expose`. Inspect at native resolution. A palette change requires editing the corresponding fills. There is no automatic indexed-palette binding.

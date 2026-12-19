@@ -766,12 +766,32 @@ impl Session {
         if let Some(gate) = self.authorize {
             gate(id, &params)?;
         }
+        // Check the active tab inside dispatch, before even an implicit selection drop.
+        if id.starts_with("agent.") {
+            let st = self.active().ok_or(EngineError::NoDocument)?;
+            for (field, actual) in [("ifDocument", st.doc.id.0), ("ifRevision", st.revision)] {
+                if id == "agent.noteDone" || params.get(field).is_some() {
+                    let expected = params[field].as_u64().ok_or_else(|| EngineError::BadParams {
+                        cmd: id.into(),
+                        msg: format!("pass numeric {field} from agent.context"),
+                    })?;
+                    if expected != actual {
+                        return Err(EngineError::Other(format!("{id}: {field} mismatch. Read agent.context again before editing.")));
+                    }
+                }
+            }
+            if crate::float_cmds::floating(st).is_some() && !matches!(id, "agent.context" | "agent.sheet" | "agent.clips") {
+                return Err(EngineError::Other("Finish the floating selection before editing with an agent.".into()));
+            }
+        }
         if id == "file.new" {
             crate::document_preset_cmds::validate_new_params(self, &params)?;
         }
         crate::filters::validate_params(id, &params)?;
         // A floating selection drops before any other command (Undo puts it back instead).
-        if let Some(v) = crate::float_cmds::before_command(self, id)? {
+        if !matches!(id, "agent.context" | "agent.sheet" | "agent.clips" | "recording.exportFrames")
+            && let Some(v) = crate::float_cmds::before_command(self, id)?
+        {
             return Ok(Started::Done(v));
         }
         // Pixel commands follow the Channels panel target unless the caller names one.

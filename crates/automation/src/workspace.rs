@@ -236,6 +236,7 @@ pub fn authorize_engine_command(id: &str, params: &Value) -> Result<(), Automati
                 | "timeline.addAudioLayer"
                 | "timeline.addAudioClip"
                 | "timeline.relinkAudioClip"
+                | "recording.exportFrames"
                 | "recording.export"
                 | "recording.privateFile"
                 | "recording.privatePhoto"

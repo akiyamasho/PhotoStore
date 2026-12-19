@@ -900,3 +900,11 @@ A cross-row body drag targets the closest visual clip across the destination lan
 ## 2026-12-13 — Visual timeline snapping
 
 Convert ten UI points to the nearest whole number of frames at the current scale for interactive moves and trims. The move command accepts an optional snapToleranceFrames parameter so previews and committed moves use the same distance. Omitting the parameter retains three frames for existing clients. Trims resolve a legal clip boundary before sending the exact frame to the trim command. The alignment guide is transient.
+
+## 2026-12-19 — Agent workflows in 0.22.0
+
+PhotoStore keeps editing authority in the existing engine registry. A headless MCP session holds explicit filesystem capabilities. A separate authenticated bridge can work in the live editor. The trusted local CLI can execute reusable JSON plans, including movie imports and exports, so a plan must be reviewed like a script. Client configuration and desktop listeners remain opt-in.
+
+Vector ink uses existing shape layers and cubic control points. Pressure painting uses the raster brush. Cel holds use native frame visibility snapshots, and clip assembly calls the existing timeline editor so its source limits and audio handling apply. No interchange schema or duplicate project state was added. A batch has native undo steps and may stop after a successful prefix. Guard parameters on agent commands check the active document and revision in the current session. These values are not durable file locks.
+
+Action capture remains off by default. The frame exporter reads the stored canvas edits and can shorten the sequence while preserving its endpoints. It never reconstructs drawing history from a finished image. Recorded frames are not evidence of who operated the editor.

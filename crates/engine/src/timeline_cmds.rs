@@ -78,7 +78,7 @@ fn snapshot_bytes(state: &FrameLayerState) -> Option<usize> {
     std::mem::size_of::<FrameLayerState>().checked_add(effects)
 }
 
-fn layer_snapshot_bytes(doc: &Document) -> Option<usize> {
+pub(crate) fn layer_snapshot_bytes(doc: &Document) -> Option<usize> {
     let mut total = 0usize;
     for (_, _, layer) in doc.walk() {
         let effects = std::mem::size_of::<photostore_doc::FrameEffectsState>()
@@ -98,7 +98,7 @@ fn frame_rows_bytes(rows: &[Vec<FrameLayerState>]) -> Option<usize> {
     })
 }
 
-fn check_snapshot_budget(cmd: &str, requested: usize, allowance: usize) -> Result<()> {
+pub(crate) fn check_snapshot_budget(cmd: &str, requested: usize, allowance: usize) -> Result<()> {
     if requested > allowance {
         return Err(bad(cmd, format!(
             "estimated operation allocation is {} bytes, above the configured Memory Usage allowance of {} bytes",
@@ -1343,7 +1343,7 @@ fn clip_layer_param(s: &Session, p: &Value, cmd: &str) -> Result<LayerId> {
     Ok(id)
 }
 
-fn video_source_duration(v: &photostore_doc::VideoData) -> f64 {
+pub(crate) fn video_source_duration(v: &photostore_doc::VideoData) -> f64 {
     let fps = f64::from(v.fps.max(0.001));
     if v.movie_backing.is_some() { return v.len() as f64 / fps; }
     v.frames.iter().enumerate().map(|(i, _)| f64::from(v.frame_delays_ms.get(i).copied().unwrap_or(0)).max(if v.frame_delays_ms.get(i).copied().unwrap_or(0) == 0 { 1000.0 / fps } else { 0.0 }) / 1000.0).sum()

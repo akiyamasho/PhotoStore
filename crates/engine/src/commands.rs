@@ -1241,6 +1241,10 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::position_cmds::specs());
     v.extend(crate::smart_transform_cmds::specs());
     v.extend(crate::recording::specs());
+    v.extend(crate::agent_context::specs());
+    v.extend(crate::agent_draw::specs());
+    v.extend(crate::agent_exposure::specs());
+    v.extend(crate::agent_sequence::specs());
     v.extend(crate::audio_cmds::specs());
     v.extend(crate::jobs::specs());
     v.extend(crate::wia_cmds::specs());
