@@ -908,3 +908,7 @@ PhotoStore keeps editing authority in the existing engine registry. A headless M
 Vector ink uses existing shape layers and cubic control points. Pressure painting uses the raster brush. Cel holds use native frame visibility snapshots, and clip assembly calls the existing timeline editor so its source limits and audio handling apply. No interchange schema or duplicate project state was added. A batch has native undo steps and may stop after a successful prefix. Guard parameters on agent commands check the active document and revision in the current session. These values are not durable file locks.
 
 Action capture remains off by default. The frame exporter reads the stored canvas edits and can shorten the sequence while preserving its endpoints. It never reconstructs drawing history from a finished image. Recorded frames are not evidence of who operated the editor.
+
+## 2026-12-19 · Recording capacity and memory pressure
+
+Keep the existing frame representation and 100,000-frame limit. Share one inclusive 2 GiB ceiling for encoded images between capture, native document validation and PSD/PSB metadata. Bound new work by the host memory estimate. Leave room for temporary copies, pause before expensive capture when necessary and refuse oversized loads explicitly to preserve the recording. Re-enabling capture after pressure clears keeps existing frames. See [recording behavior](action-recording.md) and the [workflow design](design/2026-12-19/recording-budget/README.md).

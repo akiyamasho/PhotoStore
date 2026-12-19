@@ -214,7 +214,17 @@ fn import_stages(name: &str, bytes: &[u8], ctl: &photostore_raster::Interrupt, m
         return Ok(ImportResult { document: photostore_format::load_from_bytes(bytes)?, warnings: Vec::new(), source_read_only: false, preview_only: false });
     }
     if is_psd(bytes) {
+        preflight_psd_recording(bytes)?;
         let file = PsdFile::from_bytes(bytes)?;
+        // Loading the recording creates another copy of its encoded frames. Reject before
+        // that copy when the current machine cannot safely accommodate it.
+        for resource in &file.resources {
+            if resource.id == psd_recording::RESOURCE_ID && resource.name == psd_recording::RESOURCE_NAME
+                && resource.data.starts_with(b"PSTL") && resource.data.len() > recording_resource_budget()
+            {
+                return Err(IoError::Unsupported("PhotoStore recording exceeds the current memory budget; close other applications and try again".into()));
+            }
+        }
         // Nesting past the document model's cap could never be saved (.pcraft refuses it) and
         // would overflow the importer's recursion; reject the file with the actionable limit.
         if psd_import::group_depth(&file) > photostore_doc::MAX_GROUP_DEPTH {
@@ -306,10 +316,59 @@ pub fn export(doc: &Document, name_or_ext: &str, opts: &ExportOptions) -> Result
     flat::export_flat(doc, format, opts)
 }
 
+// Encoded image bytes have a separate hard cap. Allow a small amount of
+// structural overhead at the ceiling for action labels and private layer IDs.
+fn recording_resource_budget() -> usize {
+    let budget = photostore_format::recording_budget_bytes();
+    budget.saturating_add((budget / 32).min(16 << 20))
+}
+
+// Inspect resource headers before the PSD decoder allocates resource payloads.
+fn preflight_psd_recording(bytes: &[u8]) -> Result<(), IoError> {
+    let read_u32 = |at: usize| -> Option<usize> {
+        Some(u32::from_be_bytes(bytes.get(at..at.checked_add(4)?)?.try_into().ok()?) as usize)
+    };
+    let Some(start) = read_u32(26).and_then(|n| 30usize.checked_add(n)) else { return Ok(()) };
+    let Some(end) = read_u32(start).and_then(|n| start.checked_add(4)?.checked_add(n)) else { return Ok(()) };
+    if end > bytes.len() { return Ok(()); }
+    let mut at = start + 4;
+    let mut remaining = None;
+    while at < end {
+        let Some(header) = bytes.get(at..at.saturating_add(7)) else { break };
+        let id = u16::from_be_bytes([header[4], header[5]]);
+        let name_len = header[6] as usize;
+        let Some(name_end) = at.checked_add(7).and_then(|n| n.checked_add(name_len)) else { break };
+        let Some(len_at) = name_end.checked_add((1 + name_len) % 2) else { break };
+        let Some(len) = read_u32(len_at) else { break };
+        let Some(data_start) = len_at.checked_add(4) else { break };
+        let Some(next) = data_start.checked_add(len).and_then(|n| n.checked_add(len % 2)) else { break };
+        if next > end { break; }
+        if id == psd_recording::RESOURCE_ID && bytes.get(at + 7..name_end) == Some(psd_recording::RESOURCE_NAME)
+            && bytes.get(data_start..next).is_some_and(|data| data.starts_with(b"PSTL"))
+        {
+            remaining = Some(remaining.unwrap_or_else(recording_resource_budget).checked_sub(len).ok_or_else(|| IoError::Unsupported(
+                "PhotoStore recording exceeds the current memory budget. Free memory or use a larger machine to open the complete document".into()
+            ))?);
+        }
+        at = next;
+    }
+    Ok(())
+}
+
 fn validate_psd_recording_export(doc: &Document) -> Result<(), IoError> {
+    for (id, name, data) in &doc.metadata.psd_resources {
+        if *id == psd_recording::RESOURCE_ID && name.as_bytes() == psd_recording::RESOURCE_NAME
+            && data.starts_with(b"PSTL") && data.len() > recording_resource_budget()
+        {
+            return Err(IoError::Unsupported("Preserved PhotoStore recording exceeds the current memory budget for PSD export; close other applications and try again".into()));
+        }
+    }
     let private_count = doc.walk().iter().filter(|(_, _, layer)| layer.private_recording).count();
     if doc.recording.is_some() || private_count > 0 {
-        crate::psd_recording::encoded_len(doc.recording.as_ref(), private_count).map_err(IoError::Unsupported)?;
+        let len = crate::psd_recording::encoded_len(doc.recording.as_ref(), private_count).map_err(IoError::Unsupported)?;
+        if len > recording_resource_budget() {
+            return Err(IoError::Unsupported("PhotoStore recording exceeds the current memory budget for PSD export; close other applications and try again".into()));
+        }
     }
     Ok(())
 }

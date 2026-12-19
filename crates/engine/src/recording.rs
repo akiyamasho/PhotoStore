@@ -15,7 +15,6 @@ use crate::commands::CommandSpec;
 use crate::{EngineError, Result, Session};
 
 const MAX_FRAMES: usize = 100_000;
-const MAX_ENCODED_BYTES: usize = 256 * 1024 * 1024;
 
 fn recording_allocation_limit(width: u32, height: u32) -> Result<usize> {
     let pixels = usize::try_from(u64::from(width).checked_mul(u64::from(height))
@@ -143,6 +142,24 @@ pub(crate) fn capture_edit(doc: &mut Document, before: &Document, action: &str, 
     let initial = current.frames.is_empty();
     let quality = current.settings.quality;
     let resolution = current.settings.resolution;
+    let budget = photostore_format::recording_budget_bytes().min(crate::media_budget::retained_limit_bytes());
+    let total = current.frames.iter().fold(0usize, |n, f| n.saturating_add(f.image.len()));
+    let replaced = if same_coalesce && !initial { current.frames.last().map_or(0, |f| f.image.len()) } else { 0 };
+    let added_frames = if initial { 2 } else if same_coalesce { 0 } else { 1 };
+    let (width, height) = resolution.dimensions();
+    // Reserve headroom for the composite, fitted RGBA, conversion, and codec buffers
+    // before rendering. The previous coalesced frame remains live during encoding.
+    let scratch = (width as usize).saturating_mul(height as usize).saturating_mul(32);
+    if current.frames.len().saturating_add(added_frames) > MAX_FRAMES
+        || scratch > budget
+        || total.saturating_sub(replaced) >= budget
+    {
+        if let Some(r) = doc.recording.as_mut() {
+            r.error = Some(format!("Recording paused before rendering: {} encoded bytes, {} byte working estimate, {} byte current budget (maximum {}); existing frames remain available for export. Free memory and re-enable recording, or export the replay before clearing it.", total, scratch, budget, photostore_format::MAX_RECORDING_BYTES));
+            r.enabled = false;
+        }
+        return;
+    }
     let before_view = root.map(|id| crate::notebook::project(before, id));
     let after_view = root.map(|id| crate::notebook::project(doc, id));
     let before = before_view.as_ref().unwrap_or(before);
@@ -155,13 +172,8 @@ pub(crate) fn capture_edit(doc: &mut Document, before: &Document, action: &str, 
     }
     match after_bytes { Ok(bytes) => encoded.push((bytes, action.to_string())), Err(e) => { if let Some(r) = doc.recording.as_mut() { r.error = Some(e.to_string()); r.enabled = false; } return; } }
     let add_bytes: usize = encoded.iter().map(|(b, _)| b.len()).sum();
-    let (frame_count, total, replaced_bytes) = doc.recording.as_ref().map(|r| {
-        let replaced = if same_coalesce && !initial { r.frames.last().map(|f| f.image.len()).unwrap_or(0) } else { 0 };
-        (r.frames.len(), r.frames.iter().map(|f| f.image.len()).sum::<usize>(), replaced)
-    }).unwrap_or((0, 0, 0));
-    let added_frames = if same_coalesce && !initial { 0 } else { encoded.len() };
-    if frame_count.saturating_add(added_frames) > MAX_FRAMES || total.saturating_sub(replaced_bytes).saturating_add(add_bytes) > MAX_ENCODED_BYTES {
-        if let Some(r) = doc.recording.as_mut() { r.error = Some("Recording paused: frame or encoded-size cap reached; purge the recording to continue.".into()); r.enabled = false; }
+    if total.saturating_sub(replaced).saturating_add(add_bytes) > budget {
+        if let Some(r) = doc.recording.as_mut() { r.error = Some(format!("Recording paused: frame limit or current encoded budget of {budget} bytes reached (maximum {} bytes); existing frames remain available for export. Free memory and re-enable recording, or export the replay before clearing it.", photostore_format::MAX_RECORDING_BYTES)); r.enabled = false; }
         return;
     }
     let Some(recording) = doc.recording.as_mut() else { return };
@@ -241,7 +253,8 @@ fn set_private(s: &mut Session, p: &Value) -> Result<Value> {
 fn status(s: &mut Session, _: &Value) -> Result<Value> {
     let d = s.active().ok_or(EngineError::NoDocument)?;
     let r = d.doc.recording.as_ref();
-    Ok(match r { Some(r) => json!({"settings": r.settings, "enabled": r.enabled, "frames": r.frames.len(), "encodedBytes": r.frames.iter().map(|f| f.image.len()).sum::<usize>(), "error": r.error}), None => json!({"enabled": false, "frames": 0, "encodedBytes": 0, "error": Value::Null}) })
+    let budget = photostore_format::recording_budget_bytes().min(crate::media_budget::retained_limit_bytes());
+    Ok(match r { Some(r) => json!({"maxEncodedBytes": photostore_format::MAX_RECORDING_BYTES, "budgetBytes": budget, "settings": r.settings, "enabled": r.enabled, "frames": r.frames.len(), "encodedBytes": r.frames.iter().map(|f| f.image.len()).sum::<usize>(), "error": r.error}), None => json!({"maxEncodedBytes": photostore_format::MAX_RECORDING_BYTES, "budgetBytes": budget, "enabled": false, "frames": 0, "encodedBytes": 0, "error": Value::Null}) })
 }
 
 fn export(s: &mut Session, p: &Value) -> Result<Value> { crate::recording_export::export(s, p) }

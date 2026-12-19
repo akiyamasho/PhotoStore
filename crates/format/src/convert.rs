@@ -627,8 +627,8 @@ pub fn validate_recording(r: &Recording) -> Result<()> {
         }
         let frame_len = frame.image.len() as u64;
         total = total.saturating_add(frame_len);
-        if total > 256 << 20 {
-            return Err(FormatError::LimitExceeded("recording exceeds 256 MiB".into()));
+        if total > crate::MAX_RECORDING_BYTES as u64 {
+            return Err(FormatError::LimitExceeded("recording exceeds 2 GiB".into()));
         }
         validate_recording_frame(&frame.image, &r.settings)?;
     }
@@ -1248,6 +1248,7 @@ impl Loader<'_> {
             return Err(FormatError::LimitExceeded("recording contains more than 100000 frames".into()));
         }
         let mut total = 0u64;
+        let budget = crate::recording_budget_bytes() as u64;
         let mut frames = Vec::with_capacity(m.frames.len());
         for f in &m.frames {
             if f.action.len() > MAX_RECORDING_TEXT {
@@ -1255,8 +1256,11 @@ impl Loader<'_> {
             }
             let image = self.fetch.blob_limited(&f.image, recording_frame_codec_bound(&m.settings)?)?;
             total = total.saturating_add(image.len() as u64);
-            if total > 256 << 20 {
-                return Err(FormatError::LimitExceeded("recording exceeds 256 MiB".into()));
+            if total > crate::MAX_RECORDING_BYTES as u64 {
+                return Err(FormatError::LimitExceeded("recording exceeds 2 GiB".into()));
+            }
+            if total > budget {
+                return Err(FormatError::LimitExceeded("recording exceeds the current memory budget. Free memory or use a larger machine to open the complete document".into()));
             }
             validate_recording_frame(&image, &m.settings)?;
             frames.push(RecordingFrame { image, action: f.action.clone() });

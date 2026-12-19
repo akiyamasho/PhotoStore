@@ -13,7 +13,7 @@ const MAGIC: &[u8; 4] = b"PSTL";
 const VERSION: u16 = 1;
 const MAX_FRAMES: usize = 100_000;
 const MAX_FRAME: usize = 64 << 20;
-const MAX_TOTAL: usize = 256 << 20;
+const MAX_TOTAL: usize = photostore_format::MAX_RECORDING_BYTES;
 const MAX_TEXT: usize = 4096;
 
 #[derive(Debug)]
@@ -172,7 +172,7 @@ pub(crate) fn parse(bytes: &[u8]) -> Parsed {
             }
             total = total.checked_add(image_len).ok_or("recording byte count overflow")?;
             if total > MAX_TOTAL {
-                return Err("recording exceeds 256 MiB".into());
+                return Err("recording exceeds 2 GiB".into());
             }
             let action = std::str::from_utf8(c.take(action_len)?).map_err(|_| "recording action label is not UTF-8")?.to_owned();
             let image = c.take(image_len)?.to_vec();

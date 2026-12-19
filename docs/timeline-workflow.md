@@ -123,7 +123,7 @@ previous fixed movie/thumbnail/waveform partitions; it is not a total applicatio
 timeline operations no longer reject estimates solely for exceeding 64 MiB. They use checked
 allowance accounting, fallible reservation and cancellable atomic edit jobs. Frame metadata uses
 copy-on-write banks while preserving the existing v3 serialized array form. Recording frame codec
-allocation is geometry-based; the 256 MiB recording archive and 100,000-frame limits remain.
+allocation is geometry-based; the recording archive allows up to 2 GiB under the host memory budget and up to 100,000 frames.
 
 The separate 64-megapixel Smart affine-render guard remains pending a safe tiled/preflight renderer.
 The decoder's 8-bit intermediate and applicable format, codec, archive and decompression limits

@@ -10,7 +10,7 @@ PhotoStore is a Rust-native photo and image editor with an integrated video time
 
 ### Draw and edit with Codex or Claude Code
 
-Install the CLI from the [release](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.22.0) on your PATH. Then paste this into Codex or Claude Code in a folder where you want to create artwork.
+Install the CLI from the [release](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.22.1) on your PATH. Then paste this into Codex or Claude Code in a folder where you want to create artwork.
 
 > Run `photostore-cli skill`, then read the drawing, plans and timelapse topics. Draw a breaking wave at sunset on a new canvas, starting with a pressure sketch. Put the ink, water and spray on separate editable layers. Record the canvas edits and save a .pcraft project, a PNG preview and a replay. Use new file names.
 
@@ -55,7 +55,7 @@ Select an area and choose **Edit → Generative Fill…** to generate a change o
 
 ## Install and run
 
-[Download PhotoStore 0.22.0 for Apple Silicon](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.22.0) · [Release notes](docs/releases/0.22.0.md)
+[Download PhotoStore 0.22.1 for Apple Silicon](https://github.com/akiyamasho/PhotoStore/releases/tag/v0.22.1) · [Release notes](docs/releases/0.22.1.md)
 
 The macOS app and CLI use PhotoStore's local release signing certificate. From the app, choose **Help → Check for Updates…** to check for stable releases using your authenticated GitHub CLI. [In-app update setup](docs/app-updates.md)
 

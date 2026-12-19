@@ -29,6 +29,8 @@ mod finite;
 pub mod manifest;
 mod migrate;
 pub mod read;
+mod recording_budget;
+pub use recording_budget::{MAX_RECORDING_BYTES, recording_budget_bytes};
 mod store;
 pub mod zip;
 
