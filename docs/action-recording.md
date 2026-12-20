@@ -9,8 +9,11 @@ New canvases default to recording disabled and reset the New Document checkbox t
 dialog opens. The explicit API and presets can opt in, and existing stored enabled documents retain
 their recording settings and frames. When enabled, settings include 1080p (1920×1080), 2K
 (2732×2048), or 4K (3840×2160), with Low, Good, Studio, or Lossless quality and optional HEVC
-export. Replay and export run at 30 fps. Export supports the full recording or a 30-second
-selection. The final original sampler uses 16 temporal bins, keeps the first and last frames, and
+export. Replay and export run at 30 fps. Video exports hold the current canvas for two seconds, then
+dissolve into the first recorded frame over half a second. This includes visible edits made
+while paused and excludes recording-private layers. Full Length adds the intro to every recorded
+frame. The 30 Seconds option reserves 75 frames for the intro and up to 825 for playback.
+Shorter recordings play without padding. The sampler uses 16 temporal bins, keeps the first and last frames, and
 weights early action transitions and time coverage. It does not claim Procreate's private algorithm
 or exact proprietary visual-importance behavior.
 

@@ -77,7 +77,7 @@ fn hide_private(layers: &mut [Layer], hidden: bool) {
     }
 }
 
-fn fit_image(doc: &Document, resolution: RecordingResolution) -> Rgba8Image {
+pub(crate) fn fit_image(doc: &Document, resolution: RecordingResolution) -> Rgba8Image {
     let (tw, th) = resolution.dimensions();
     let mut render_doc = doc.clone();
     render_doc.recording = None;

@@ -912,3 +912,9 @@ Action capture remains off by default. The frame exporter reads the stored canva
 ## 2026-12-19 · Recording capacity and memory pressure
 
 Keep the existing frame representation and 100,000-frame limit. Share one inclusive 2 GiB ceiling for encoded images between capture, native document validation and PSD/PSB metadata. Bound new work by the host memory estimate. Leave room for temporary copies, pause before expensive capture when necessary and refuse oversized loads explicitly to preserve the recording. Re-enabling capture after pressure clears keeps existing frames. See [recording behavior](action-recording.md) and the [workflow design](design/2026-12-19/recording-budget/README.md).
+
+## 2026-12-20 — Current canvas opening for time-lapse video (#65)
+
+The video exporter snapshots the document at invocation and uses recording framing and privacy
+rules for a two-second hold and half-second dissolve. The intro counts toward the 30-second
+cap. Full Length keeps every action. Replay, raw frame export and PSD history stay unchanged.
