@@ -916,5 +916,5 @@ Keep the existing frame representation and 100,000-frame limit. Share one inclus
 ## 2026-12-20 — Current canvas opening for time-lapse video (#65)
 
 The video exporter snapshots the document at invocation and uses recording framing and privacy
-rules for a two-second hold and half-second dissolve. The intro counts toward the 30-second
+rules for a one-second hold and half-second dissolve. The intro counts toward the 30-second
 cap. Full Length keeps every action. Replay, raw frame export and PSD history stay unchanged.

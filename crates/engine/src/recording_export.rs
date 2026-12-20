@@ -16,7 +16,7 @@ use serde_json::{json, Value};
 use crate::{EngineError, Result, Session};
 
 const FPS: u32 = 30;
-const HOLD: usize = 2 * FPS as usize;
+const HOLD: usize = FPS as usize;
 const DISSOLVE: usize = FPS as usize / 2;
 const INTRO: usize = HOLD + DISSOLVE;
 const SHORT_REPLAY: usize = 30 * FPS as usize - INTRO;
