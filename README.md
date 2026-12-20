@@ -59,7 +59,15 @@ Select an area and choose **Edit → Generative Fill…** to generate a change o
 
 The macOS app and CLI use PhotoStore's local release signing certificate. From the app, choose **Help → Check for Updates…** to check for stable releases using your authenticated GitHub CLI. [In-app update setup](docs/app-updates.md)
 
-To build and run from source, use Rust stable 1.95 or newer and run these commands from the repository root.
+On Windows, check the [GitHub release page](https://github.com/akiyamasho/PhotoStore/releases)
+for a matching `windows-x64`, `windows-x86` or `windows-arm64` asset. Run the MSI for a normal
+installation, or extract the entire portable ZIP and open `photostore.exe` to keep settings beside
+the app. Release assets vary by version. When no matching asset is listed, use the
+[Windows source build instructions](docs/development.md#windows-source-builds). See the
+[Windows packaging procedure](docs/releasing.md#windows-release-artifacts) to build an MSI and ZIP.
+
+To build and run from source on macOS or Linux, use Rust stable 1.95 or newer and run these commands
+from the repository root.
 
 ```sh
 CARGO_BUILD_JOBS=1 cargo build --release --locked -p photostore -p photostore-cli

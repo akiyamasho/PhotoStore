@@ -8,9 +8,25 @@
 ### Windows source builds
 
 Use the Rust MSVC toolchain and install Visual Studio or Microsoft C++ Build Tools with the
-**Desktop development with C++** workload. Follow Microsoft's
+**Desktop development with C++** workload and the Windows SDK. Follow Microsoft's
 [Rust setup guide](https://learn.microsoft.com/en-us/windows/dev-environment/rust/setup),
-then open a new terminal and check `cargo --version` and `rustc --version`.
+then open a new PowerShell terminal and check `cargo --version` and `rustc --version`.
+
+From the repository root, build and run the desktop app and CLI using the shared Cargo target.
+
+```powershell
+$env:CARGO_BUILD_JOBS = '1'
+cargo build --release --locked -p photostore -p photostore-cli
+& .\target\release\photostore.exe
+& .\target\release\photostore-cli.exe --version
+```
+
+If `CARGO_TARGET_DIR` points elsewhere, use its `release` directory for the executable paths.
+The first build compiles the dependencies. For a local desktop shortcut that survives cleanup
+of the build directory, copy `photostore.exe` to a stable user-owned directory such as
+`%LOCALAPPDATA%\Programs\PhotoStore` and point the shortcut at that copy. The normal app stores
+settings in `%APPDATA%\PhotoStore`. WiX is needed for producing an installer. See
+[Windows release artifacts](releasing.md#windows-release-artifacts) for those steps.
 
 On Windows 11, Smart App Control can block Cargo, rustc or executables generated during a build.
 If a build reports `An Application Control policy has blocked this file. (os error 4551)`
@@ -24,9 +40,9 @@ This error indicates an application-control restriction; moving `CARGO_TARGET_DI
 reinstalling Rust does not establish that the blocked executable is trusted. See Microsoft's
 [Smart App Control FAQ](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)
 for the available controls; there is no per-app exception. On a managed device, ask your
-administrator about an approved development environment. If you only want to run PhotoStore,
-use the [packaged Windows release](https://github.com/akiyamasho/PhotoStore/releases) to avoid
-building locally; the downloaded app is still subject to Windows application-control checks.
+administrator about an approved development environment. If a matching Windows package is
+available on the [GitHub release page](https://github.com/akiyamasho/PhotoStore/releases), you
+can use it without a local build. The packaged app is also subject to Windows application control.
 
 ## Build and run
 

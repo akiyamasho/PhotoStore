@@ -88,6 +88,15 @@ proven disabled or a pending job remains, pause scheduling safely and leave it p
 report. Do not re-enable the local scheduler without an explicit user request and a proven no-replay
 handoff.
 
+### Windows release artifacts
+
+Include Windows when it is in the authorized release scope. Build on a Windows host from the
+exact release SHA using the [Windows packaging procedure](docs/releasing.md#windows-release-artifacts).
+Use the shared Cargo target directory and one build job. Package only the requested architectures.
+Verify the MSI, portable ZIP, signatures and checksums before publishing. Describe the architectures
+and signing status actually delivered. Do not dispatch a hosted release build or move an existing
+tag. A Windows or documentation follow-up does not require rebuilding unchanged macOS artifacts.
+
 ## Required GPT Image design before feature/UI implementation
 
 Before implementing any new feature or fixing any UI bug, generate a GPT Image mockup/design for the proposed user-facing result and save the image and exact prompt/provenance record under `docs/design/<YYYY-MM-DD>/`. Inspect the generated design against the request and current product context, then use it as a design reference during implementation. For a backend-only feature, the image must show a useful workflow/interface diagram for the affected user flow; it still requires the GPT Image design step. A pre-existing screenshot, text-only wireframe, or prompt without a generated image does not satisfy this requirement.
@@ -100,7 +109,7 @@ Read the relevant crate and docs before editing. Keep manifests valid, preserve 
 
 ## Local installation policy
 
-Deliver local changes by overwriting and reinstalling the normal production-identity app at
+On macOS, deliver local changes by overwriting and reinstalling the normal production-identity app at
 `/Applications/PhotoStore.app`. Build the latest authorized local source with the normal
 `PhotoStore` name, executable, bundle identifier and configuration directory. Do not use the
 `dev-install` feature, `PhotoStore-dev`/goal bundles, or the `./dev` watcher for routine delivery.
@@ -121,6 +130,14 @@ using its loaded version until the user restarts it. If explicitly launching aft
 open the normal PhotoStore app in the background without raising it. Keep the local CI scheduler
 disabled and verify no pending jobs; stop only the owned legacy dev watcher, preserving its app
 and documents. Never enable a watcher as a side effect of a local reinstall.
+
+On Windows, use a verified matching-architecture MSI for a normal packaged installation.
+If a matching package is unavailable, follow the
+[Windows source build instructions](docs/development.md#windows-source-builds).
+Use the normal app identity and settings directory for a normal install. Use the portable ZIP
+when portable mode is requested. Let the user close any open PhotoStore session before upgrading
+with the MSI, and preserve preferences and recovery files. A local source install does not require
+WiX or a GitHub release. The macOS LaunchAgent and bundle replacement steps apply only on macOS.
 
 ## Local CI and release watcher
 
