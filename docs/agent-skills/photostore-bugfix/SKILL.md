@@ -20,8 +20,9 @@ Exclude pull requests and prioritize data loss, crashes, and core workflow failu
 ## Fix and verify
 
 - For UI changes and features, read the issue’s reviewed GPT Image design and handoff before implementation. Reuse the saved image and exact prompt/provenance when they cover the requested result. Pass their paths and acceptance criteria to implementation workers. Follow the repository design gate for missing or materially changed designs.
-- Handle lookups, Git, delivery, and small fixes directly. Reuse any current plan and identify the root cause, affected behavior, and real dependencies as needed.
-- Delegate substantial implementation to the newest available Terra model with medium reasoning and `fork_turns: none`. Give each worker a bounded, disjoint scope. Parallelize only independent work and serialize heavy Rust jobs using the shared Cargo target and repository limits. Report an unavailable worker model if it blocks the work.
+- Always use parallel subagents for independent bugfix work, including independent parts of a single issue. Resolve the newest available Terra model at runtime and use medium reasoning with `fork_turns: none`. Give each worker a bounded task, minimal context and a disjoint write scope. Keep dependent edits sequential. Report an unavailable worker model if it blocks the work.
+- Limit concurrency to keep the machine responsive. Start with two or three lightweight workers and queue remaining tasks when CPU or memory is under pressure. Workers use targeted reads and edits. The primary agent owns shared files, integration, Git and delivery.
+- Serialize CPU- or memory-intensive work. Only one owner runs the required Rust build with the shared Cargo target, `CARGO_BUILD_JOBS=1`, `RAYON_NUM_THREADS=1` and `nice -n 10` on macOS. Never launch competing builds, per-worker target directories or duplicate checks.
 - Run required checks and use focused evidence for the affected behavior. Use a required release build as the compiler check when applicable. Extra QA, broad test suites, and screenshots are opt-in unless the repository requires them.
 - Keep updates brief and report meaningful changes or blockers. Group progress by substantive outcomes only on large sweeps. Skip per-issue milestones, step totals, and percentages.
 

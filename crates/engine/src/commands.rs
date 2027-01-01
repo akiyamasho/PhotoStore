@@ -563,7 +563,7 @@ fn build() -> Vec<CommandSpec> {
             "layer.duplicate",
             "Duplicate Layer…",
             ["Layer"],
-            None,
+            Some("Cmd+R"),
             r##"{"layer":id?,"inPlace":bool=false (artboards: keep the copy on the original instead of beside it)} (no layer: every selected layer)"##,
             has_layer,
             |s, p| {

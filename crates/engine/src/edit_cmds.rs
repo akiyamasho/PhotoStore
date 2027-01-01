@@ -251,6 +251,9 @@ fn layer_via(s: &mut Session, cut: bool) -> Result<Value> {
     let id = active_id(s)?;
     let has_sel = d.doc.selection.is_some();
     if !has_sel && !cut {
+        if d.selected_layers().len() > 1 {
+            return crate::layer_multi_cmds::duplicate_selected(s, true);
+        }
         // No selection: Layer via Copy duplicates the whole layer (Photoshop).
         let nid = s.edit("Layer Via Copy", |doc, active| {
             let src = doc.layer(id).ok_or(EngineError::NoLayer(id))?;

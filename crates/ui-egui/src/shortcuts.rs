@@ -1360,6 +1360,9 @@ pub fn handle(app: &mut PhotoStoreApp, ctx: &egui::Context) {
         return;
     }
     if focus == Focus::None && crate::move_mods::arrow_keys(app, ctx) {
+        // egui also schedules directional focus navigation on key-down. Don't let
+        // the first nudge hand the remaining key repeats to a neighboring widget.
+        ctx.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
         return;
     }
     // Registry, UI and menu-catalogue shortcuts (see [`crate::shortcut_dispatch::bindings`]).

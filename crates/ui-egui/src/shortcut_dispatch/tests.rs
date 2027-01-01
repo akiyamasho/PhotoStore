@@ -82,6 +82,33 @@ fn active_name(h: &Harness<'_, PhotoStoreApp>) -> String {
     st.active_layer.and_then(|id| st.doc.layer(id)).map(|l| l.name.clone()).unwrap_or_default()
 }
 
+#[test]
+fn cmd_r_keeps_all_mixed_layer_copies_together_and_selected() {
+    let mut h = harness();
+    let app = h.state_mut();
+    app.run("select.deselect", json!({})).unwrap();
+    let paint = app.session.active().unwrap().active_layer.unwrap();
+    app.run("shape.create", json!({"kind":"rect","name":"Shape","rect":[10,10,30,40]})).unwrap();
+    let shape = app.session.active().unwrap().active_layer.unwrap();
+    app.run("layer.select", json!({"layer":paint.0,"mode":"add"})).unwrap();
+    let before = app.session.active().unwrap().doc.layer_count();
+
+    press(&mut h, "Cmd+R");
+    let st = h.state().session.active().unwrap();
+    let copies = st.selected_layers();
+    assert_eq!(st.doc.layer_count(), before + 2);
+    assert_eq!(copies.len(), 2);
+    assert_eq!(st.active_layer, Some(copies[0]));
+    let stack: Vec<_> = st.doc.layers.iter().rev().take(4).map(|l| l.id).collect();
+    assert_eq!(stack, [copies[1], copies[0], shape, paint]);
+    assert!(matches!(st.doc.layer(copies[0]).unwrap().content, LayerContent::Raster(_)));
+    assert!(matches!(st.doc.layer(copies[1]).unwrap().content, LayerContent::Shape(_)));
+    press(&mut h, "Cmd+Z");
+    let st = h.state().session.active().unwrap();
+    assert_eq!(st.doc.layer_count(), before);
+    assert_eq!(st.selected_layers(), [paint, shape]);
+}
+
 /// Where focus is when the shortcut is pressed.
 #[derive(Clone, Copy, Debug)]
 enum Place {

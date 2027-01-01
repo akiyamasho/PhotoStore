@@ -167,25 +167,45 @@ pub fn abandon(app: &mut PhotoStoreApp) {
     }
 }
 
-/// Arrow keys with the Move tool (or while Free Transform is active): nudge 1 px, ⇧ 10 px;
+/// Arrow keys with the Move or selection tools (or while Free Transform is active): nudge 1 px, ⇧ 10 px;
 /// ⌥ duplicates the layers first. Returns true when a key was used.
 pub fn arrow_keys(app: &mut PhotoStoreApp, ctx: &egui::Context) -> bool {
+    if !ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Key {
+        key: egui::Key::ArrowLeft | egui::Key::ArrowRight | egui::Key::ArrowUp | egui::Key::ArrowDown,
+        pressed: true, ..
+    }))) {
+        return false;
+    }
     if app.ui.tool != Tool::Move && app.ui.transform.is_none() {
-        return selection_arrow_keys(app, ctx);
+        let selection_tool = crate::tool_feedback::is_selection_tool(app.ui.tool) || matches!(app.ui.tool, Tool::PathSelection | Tool::DirectSelection);
+        if !selection_tool {
+            return false;
+        }
+        if app.drag.is_some() || !app.ui.polygon.is_empty() || app.ui.magnetic.active() {
+            return false;
+        }
+        if let Some(used) = selection_arrow_keys(app, ctx) {
+            return used;
+        }
+        if !app.session.is_enabled("layer.translate") {
+            return false;
+        }
     }
     use egui::{Key, Modifiers};
     let keys = [(Key::ArrowLeft, -1.0, 0.0), (Key::ArrowRight, 1.0, 0.0), (Key::ArrowUp, 0.0, -1.0), (Key::ArrowDown, 0.0, 1.0)];
+    let mut used = false;
     for (key, ux, uy) in keys {
         // Most specific first: `consume_key` ignores extra ⇧ / ⌥ (`matches_logically`).
         for mods in [Modifiers::SHIFT | Modifiers::ALT, Modifiers::SHIFT, Modifiers::ALT, Modifiers::NONE] {
-            if ctx.input_mut(|i| i.consume_key(mods, key)) {
+            let count = ctx.input_mut(|i| i.count_and_consume_key(mods, key));
+            for _ in 0..count {
                 let k = if mods.shift { 10.0 } else { 1.0 };
                 nudge(app, ux * k, uy * k, mods.alt);
-                return true;
+                used = true;
             }
         }
     }
-    false
+    used
 }
 
 /// Moves the selected layers (or the Free Transform box, or the selected pixels) by `(dx, dy)`
@@ -217,21 +237,20 @@ pub fn nudge(app: &mut PhotoStoreApp, dx: f64, dy: f64, duplicate_first: bool) {
 /// Arrow keys with a selection tool (#1428), as in Photoshop: nudge the selection outline 1 px
 /// (⇧ 10 px) through `select.transformSelection`, one history step per press; the pixels stay
 /// put. A floating piece (⌘-dragged pixels) moves instead, like a plain drag on it. Not while a
-/// drag, a polygon or a Magnetic Lasso border is in progress. Returns true when a key was used.
-fn selection_arrow_keys(app: &mut PhotoStoreApp, ctx: &egui::Context) -> bool {
-    if !crate::tool_feedback::is_selection_tool(app.ui.tool) || app.drag.is_some() || !app.ui.polygon.is_empty() || app.ui.magnetic.active() {
-        return false;
-    }
+/// drag, a polygon or a Magnetic Lasso border is in progress. `None` means no pixel target.
+fn selection_arrow_keys(app: &mut PhotoStoreApp, ctx: &egui::Context) -> Option<bool> {
     let floating = app.session.active().is_some_and(|st| photostore_engine::float_cmds::floating(st).is_some());
     if !floating && !app.session.is_enabled("select.transformSelection") {
-        return false;
+        return None;
     }
     use egui::{Key, Modifiers};
     let keys = [(Key::ArrowLeft, -1.0, 0.0), (Key::ArrowRight, 1.0, 0.0), (Key::ArrowUp, 0.0, -1.0), (Key::ArrowDown, 0.0, 1.0)];
+    let mut used = false;
     for (key, ux, uy) in keys {
         // ⇧ first: `consume_key` ignores an extra ⇧.
         for mods in [Modifiers::SHIFT, Modifiers::NONE] {
-            if ctx.input_mut(|i| i.consume_key(mods, key)) {
+            let count = ctx.input_mut(|i| i.count_and_consume_key(mods, key));
+            for _ in 0..count {
                 let k = if mods.shift { 10.0 } else { 1.0 };
                 let (dx, dy) = (ux * k, uy * k);
                 let id = if floating { "select.float" } else { "select.transformSelection" };
@@ -239,11 +258,11 @@ fn selection_arrow_keys(app: &mut PhotoStoreApp, ctx: &egui::Context) -> bool {
                     app.ui.status = e;
                     app.ui.status_error = true;
                 }
-                return true;
+                used = true;
             }
         }
     }
-    false
+    Some(used)
 }
 
 #[cfg(test)]
@@ -417,13 +436,14 @@ mod tests {
     }
 
     /// #1428: with a selection tool the arrows nudge the selection outline (⇧ 10 px), one step
-    /// each; the layer stays put. Without a selection they are left alone.
+    /// each; the layer stays put. Without a pixel selection the layer is nudged.
     #[test]
     fn arrow_keys_nudge_the_selection_with_a_selection_tool() {
         let mut app = app_with_layer();
         let id = app.session.active().unwrap().active_layer.unwrap();
         app.ui.tool = Tool::Lasso;
-        assert!(!press(&mut app, egui::Key::ArrowRight, egui::Modifiers::NONE), "no selection: not used");
+        assert!(press(&mut app, egui::Key::ArrowRight, egui::Modifiers::NONE));
+        assert_eq!(bounds(&app, id), photostore_geom::Rect::new(9, 8, 25, 24));
         app.session.execute("select.rect", json!({"x": 4, "y": 4, "width": 10, "height": 10})).unwrap();
         let sel = |app: &PhotoStoreApp| app.session.active().unwrap().doc.selection.as_ref().unwrap().content_bounds();
         let h0 = app.session.active().unwrap().history.past_len();
@@ -431,7 +451,7 @@ mod tests {
         assert!(press(&mut app, egui::Key::ArrowDown, egui::Modifiers::SHIFT));
         assert_eq!(sel(&app), photostore_geom::Rect::new(5, 14, 15, 24));
         assert_eq!(app.session.active().unwrap().history.past_len(), h0 + 2);
-        assert_eq!(bounds(&app, id), photostore_geom::Rect::new(8, 8, 24, 24), "pixels stay put");
+        assert_eq!(bounds(&app, id), photostore_geom::Rect::new(9, 8, 25, 24), "pixels stay put");
         // Not while a polygon is being drawn.
         app.ui.tool = Tool::PolygonLasso;
         app.ui.polygon = vec![[1.0, 1.0]];

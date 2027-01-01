@@ -918,3 +918,7 @@ Keep the existing frame representation and 100,000-frame limit. Share one inclus
 The video exporter snapshots the document at invocation and uses recording framing and privacy
 rules for a one-second hold and half-second dissolve. The intro counts toward the 30-second
 cap. Full Length keeps every action. Replay, raw frame export and PSD history stay unchanged.
+
+## 2027-01-01 — Duplicate a layer selection as a stack
+
+Duplicate Layer (⌘R) and whole-layer Layer via Copy (⌘J) keep selected siblings together above the highest selected sibling in each parent. They preserve stacking order and select the copies in one undoable edit. A selected group already carries its descendants. Pixel selections retain the existing Layer via Copy behavior. With a selection tool and no pixel selection, arrows move selected layers by 1 document pixel or 10 with Shift. The shape icon is a view of the existing layer kind and adds no document data. See the [interaction designs](design/2027-01-01/selected-layers/prompt.md).

@@ -1219,19 +1219,33 @@ pub fn delete_selected(s: &mut Session) -> Result<Value> {
     Ok(json!({"deleted": sel.len()}))
 }
 
-/// Duplicate Layer with several layers selected: each copy goes above its original and the
-/// copies become the selection. Artboard copies go beside their boards unless `in_place`
+/// Duplicate the selection as one stack above the highest selected sibling in each parent.
+/// The copies become the selection. Artboard copies go beside their boards unless `in_place`
 /// ([`crate::artboard_cmds::place_copy`]).
 pub fn duplicate_selected(s: &mut Session, in_place: bool) -> Result<Value> {
     let sel = selected(s);
     let old_active = s.active().and_then(|d| d.active_layer);
     let (copies, active) = s.edit("Duplicate Layers", |doc, active| {
-        let mut copies = Vec::new();
+        // Freeze the source order and parent paths before inserting anything. A copy of a
+        // selected group already includes its children. Use stable IDs for insertion because
+        // adding a sibling can shift the path of a group we still need to visit.
+        let roots: std::collections::HashSet<_> = top_level(doc, &sel).into_iter().collect();
+        let mut above = std::collections::HashMap::new();
+        let mut sources = Vec::with_capacity(roots.len());
+        for (mut path, _, layer) in doc.walk() {
+            if roots.contains(&layer.id) {
+                path.pop();
+                above.insert(path.clone(), layer.id);
+                sources.push((path, layer.id));
+            }
+        }
+        let mut copies = Vec::with_capacity(sources.len());
         let mut new_active = None;
-        for id in top_level(doc, &sel) {
-            let mut dup = doc.layer(id).ok_or(EngineError::NoLayer(id))?.duplicate();
-            dup.name = doc.copy_name(&dup.name);
-            let nid = doc.insert_above(Some(id), dup);
+        for (parent, id) in sources {
+            let dup = crate::commands::layer_copy(doc, id)?;
+            let anchor = above.get_mut(&parent).ok_or(EngineError::NoLayer(id))?;
+            let nid = doc.insert_above(Some(*anchor), dup);
+            *anchor = nid;
             crate::timeline_editor_cmds::duplicate_audio_owner(doc, id, nid)?;
             if !in_place {
                 crate::artboard_cmds::place_copy(doc, nid)?;

@@ -2378,6 +2378,12 @@ fn layer_row(
     } else if let Some(cmd) = mask_toggle {
         actions.push(cmd);
     } else if resp.clicked() && !eye_resp.clicked() && !toggled && !fx_toggled && !masks.clicked {
+        // A pointer selection hands the arrows back to the document. Keep explicit
+        // keyboard/accessibility focus on the row when there was no pointer click.
+        if resp.interact_pointer_pos().is_some() {
+            resp.surrender_focus();
+            ctx.data_mut(|data| data.remove::<u64>(egui::Id::new("timeline-scoped-context")));
+        }
         let mode = select_mode(ui.input(|i| i.modifiers));
         actions.push(("layer.select".into(), json!({"layer": l.id.0, "mode": mode})));
         // A thumbnail explicitly selects content or a mask. Selecting an adjustment/fill row
@@ -2473,6 +2479,21 @@ pub(crate) fn draw_layer_thumb(app: &mut PhotoStoreApp, ctx: &egui::Context, ui:
             // Photoshop: type layers show a "T" tile rather than a pixel thumbnail.
             p.rect_filled(rect, if t.pro { 0.0 } else { 6.0 }, Color32::from_gray(if t.pro { 222 } else { 236 }));
             icons::paint(ui, rect, "type", 20.0, Color32::from_gray(40));
+        }
+        LayerContent::Shape(_) => {
+            // A vector path remains recognizable even when its canvas preview would be empty.
+            let tile = Color32::from_gray(if t.pro { 222 } else { 236 });
+            let ink = Color32::from_gray(20);
+            p.rect_filled(rect, if t.pro { 0.0 } else { 6.0 }, tile);
+            let size = rect.width().min(rect.height());
+            let path = Rect::from_center_size(rect.center(), vec2(size * 0.52, size * 0.52));
+            let stroke = Stroke::new(size * 0.06, ink);
+            p.rect_stroke(path, 0.0, stroke, StrokeKind::Middle);
+            for corner in [path.left_top(), path.right_top(), path.left_bottom(), path.right_bottom()] {
+                let node = Rect::from_center_size(corner, vec2(size * 0.15, size * 0.15));
+                p.rect_filled(node, 0.0, tile);
+                p.rect_stroke(node, 0.0, stroke, StrokeKind::Middle);
+            }
         }
         // Gradient fills show the gradient itself (Photoshop); solid ones their colour.
         LayerContent::Fill(f) if crate::gradient_ui::paint_thumbnail(ui, l.id, f, rect) => {}
