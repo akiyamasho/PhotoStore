@@ -123,8 +123,11 @@ pub fn canvas_buttons(app: &mut PhotoStoreApp, response: &Response, tool: Tool) 
             crate::canvas::tool_event(app, crate::canvas::ToolEvent::Up { x: point[0], y: point[1] }, modifiers);
         }
         app.ui.brush_picker = Some([position.x, position.y]);
+        // data_mut holds egui's context write lock. Reading the frame inside it
+        // would make the UI thread wait for its own lock on every picker press.
+        let opened_frame = response.ctx.cumulative_frame_nr();
         response.ctx.data_mut(|data| {
-            data.insert_temp(egui::Id::new("brush-picker-opened-frame"), response.ctx.cumulative_frame_nr());
+            data.insert_temp(egui::Id::new("brush-picker-opened-frame"), opened_frame);
             data.insert_temp(picker_gesture, true);
         });
         response.ctx.request_repaint();
@@ -344,8 +347,9 @@ mod tests {
         h.event(egui::Event::PointerMoved(c));
         h.run_steps(1);
         press(&mut h, c, PointerButton::Secondary, true);
+        assert_eq!(h.state().ui.brush_picker, Some([c.x, c.y]), "the press opens the picker before release");
         press(&mut h, c, PointerButton::Secondary, false);
-        assert_eq!(h.state().ui.brush_picker, Some([c.x, c.y]), "opened at the pointer");
+        assert_eq!(h.state().ui.brush_picker, Some([c.x, c.y]), "release keeps the picker open");
         assert!(strokes(&h).is_empty());
         // The picker shows over the canvas at the pointer, moved up just enough to stay on screen.
         h.run_steps(2);
